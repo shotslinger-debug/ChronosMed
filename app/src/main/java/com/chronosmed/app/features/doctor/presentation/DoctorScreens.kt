@@ -1,0 +1,409 @@
+package com.chronosmed.app.features.doctor.presentation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.chronosmed.app.core.settings.domain.model.ThemeMode
+import com.chronosmed.app.features.doctor.domain.model.PatientRecord
+import com.chronosmed.app.features.doctor.domain.model.TrendDirection
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DoctorRootScreen(
+    state: DoctorUiState,
+    onSelectTab: (DoctorTab) -> Unit,
+    onOpenEvolution: (PatientRecord) -> Unit,
+    onStartNewRecord: () -> Unit,
+    onStartEditRecord: (PatientRecord) -> Unit,
+    onCancelEdit: () -> Unit,
+    onSaveRecord: (PatientRecord) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("ChronosMed · Panel Doctor") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    titleContentColor = MaterialTheme.colorScheme.onSecondary
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = state.activeTab == DoctorTab.PATIENTS,
+                    onClick = { onSelectTab(DoctorTab.PATIENTS) },
+                    icon = { Text("🩺") },
+                    label = { Text("Pacientes") }
+                )
+                NavigationBarItem(
+                    selected = state.activeTab == DoctorTab.EVOLUTION,
+                    onClick = { onSelectTab(DoctorTab.EVOLUTION) },
+                    icon = { Text("📈") },
+                    label = { Text("Evolución") }
+                )
+                NavigationBarItem(
+                    selected = state.activeTab == DoctorTab.SETTINGS,
+                    onClick = { onSelectTab(DoctorTab.SETTINGS) },
+                    icon = { Text("⚙️") },
+                    label = { Text("Ajustes") }
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+        ) {
+            if (state.isEditingRecord && state.editingRecord != null) {
+                RecordEditorForm(
+                    initial = state.editingRecord,
+                    error = state.formError,
+                    onCancel = onCancelEdit,
+                    onSave = onSaveRecord
+                )
+            } else {
+                when (state.activeTab) {
+                    DoctorTab.PATIENTS -> PatientsListSection(
+                        patients = state.patients,
+                        onNewRecord = onStartNewRecord,
+                        onEdit = onStartEditRecord,
+                        onOpenEvolution = onOpenEvolution
+                    )
+                    DoctorTab.EVOLUTION -> EvolutionSection(state = state)
+                    DoctorTab.SETTINGS -> SettingsAndHardwareSection(
+                        themeMode = state.themeMode,
+                        ambientLux = state.ambientLux,
+                        onSetThemeMode = onSetThemeMode
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PatientsListSection(
+    patients: List<PatientRecord>,
+    onNewRecord: () -> Unit,
+    onEdit: (PatientRecord) -> Unit,
+    onOpenEvolution: (PatientRecord) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Button(
+            onClick = onNewRecord,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("+ Nuevo Expediente Enlazado")
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(patients, key = { it.id }) { patient ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = patient.patientName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = patient.condition,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = "${patient.latestValueLabel} · Meta: ${patient.targetRange}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { onEdit(patient) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Editar Control")
+                            }
+                            Button(
+                                onClick = { onOpenEvolution(patient) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Ver Gráfica")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordEditorForm(
+    initial: PatientRecord,
+    error: String?,
+    onCancel: () -> Unit,
+    onSave: (PatientRecord) -> Unit
+) {
+    var name by remember(initial.id) { mutableStateOf(initial.patientName) }
+    var email by remember(initial.id) { mutableStateOf(initial.patientEmail) }
+    var condition by remember(initial.id) { mutableStateOf(initial.condition) }
+    var target by remember(initial.id) { mutableStateOf(initial.targetRange) }
+    var plan by remember(initial.id) { mutableStateOf(initial.medicationPlan) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Expediente y Control Médico",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Nombre del paciente") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Correo del paciente enlazado") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = condition,
+            onValueChange = { condition = it },
+            label = { Text("Enfermedad crónica") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = target,
+            onValueChange = { target = it },
+            label = { Text("Meta clínica") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = plan,
+            onValueChange = { plan = it },
+            label = { Text("Medicación e indicaciones") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2
+        )
+        if (error != null) {
+            Text(text = error, color = MaterialTheme.colorScheme.error)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                Text("Cancelar")
+            }
+            Button(
+                onClick = {
+                    onSave(
+                        initial.copy(
+                            patientName = name.trim(),
+                            patientEmail = email.trim(),
+                            condition = condition.trim(),
+                            targetRange = target.trim(),
+                            medicationPlan = plan.trim()
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Guardar Control")
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvolutionSection(state: DoctorUiState) {
+    val patient = state.selectedPatient
+    if (patient == null) {
+        Text("Selecciona un paciente para ver su evolución.")
+        return
+    }
+    val trend = state.trend
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text(
+                text = "${patient.patientName} · Evolución",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = patient.condition,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Gráfica de Líneas y Media",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EvolutionLineChart(
+                        entries = state.currentMeasurements,
+                        meanValue = trend?.currentMean
+                    )
+                }
+            }
+        }
+        if (trend != null) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("Media Actual", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                text = String.format(Locale.US, "%.1f", trend.currentMean),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Previo: ${trend.previousMean?.let { String.format(Locale.US, "%.1f", it) } ?: "--"}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("Comparativa", style = MaterialTheme.typography.labelMedium)
+                            val label = when (trend.direction) {
+                                TrendDirection.IMPROVED -> "Mejoró"
+                                TrendDirection.STABLE -> "Estable"
+                                TrendDirection.INCREASED -> "Subió"
+                                TrendDirection.NO_DATA -> "Sin datos"
+                            }
+                            val pct = trend.deltaPercent?.let {
+                                String.format(Locale.US, "%+.1f%%", it)
+                            } ?: "--"
+                            Text(
+                                text = "$pct $label",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        items(state.currentMeasurements, key = { it.id }) { m ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(m.timestampLabel, fontWeight = FontWeight.SemiBold)
+                        if (m.note.isNotBlank()) {
+                            Text(m.note, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text(
+                        text = "${m.value} ${m.unit}",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsAndHardwareSection(
+    themeMode: ThemeMode,
+    ambientLux: Float?,
+    onSetThemeMode: (ThemeMode) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(
+            text = "Apariencia y Sensor en Vivo",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tema de la App (DataStore)", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = themeMode == ThemeMode.SYSTEM,
+                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                        label = { Text("Auto (Sistema)") }
+                    )
+                    FilterChip(
+                        selected = themeMode == ThemeMode.LIGHT,
+                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                        label = { Text("Claro") }
+                    )
+                    FilterChip(
+                        selected = themeMode == ThemeMode.DARK,
+                        onClick = { onSetThemeMode(ThemeMode.DARK) },
+                        label = { Text("Oscuro Noche") }
+                    )
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text("Hardware 1 · Sensor de Luz (callbackFlow)", fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                val luxText = when {
+                    ambientLux == null -> "Leyendo Sensor.TYPE_LIGHT..."
+                    ambientLux < 0f -> "Sensor de luz no disponible en este dispositivo"
+                    ambientLux < 40f -> String.format(Locale.US, "%.1f lux (Muy oscuro para foto)", ambientLux)
+                    else -> String.format(Locale.US, "%.1f lux (Iluminación adecuada)", ambientLux)
+                }
+                Text(luxText, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+    }
+}

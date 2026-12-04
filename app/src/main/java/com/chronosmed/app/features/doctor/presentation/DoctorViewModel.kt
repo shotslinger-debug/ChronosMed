@@ -1,0 +1,136 @@
+package com.chronosmed.app.features.doctor.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.chronosmed.app.core.hardware.haptics.domain.usecase.TriggerHapticPulseUseCase
+import com.chronosmed.app.core.hardware.lightsensor.domain.usecase.ObserveAmbientLightUseCase
+import com.chronosmed.app.core.settings.domain.model.ThemeMode
+import com.chronosmed.app.core.settings.domain.usecase.ObserveThemePreferenceUseCase
+import com.chronosmed.app.core.settings.domain.usecase.UpdateThemePreferenceUseCase
+import com.chronosmed.app.features.doctor.domain.model.PatientRecord
+import com.chronosmed.app.features.doctor.domain.usecase.CalculateClinicalTrendUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.GetPatientEvolutionUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class DoctorViewModel @Inject constructor(
+    private val observePatients: ObserveDoctorPatientsUseCase,
+    private val saveMedicalRecord: SaveMedicalRecordUseCase,
+    private val getPatientEvolution: GetPatientEvolutionUseCase,
+    private val calculateTrend: CalculateClinicalTrendUseCase,
+    private val observeThemePreference: ObserveThemePreferenceUseCase,
+    private val updateThemePreference: UpdateThemePreferenceUseCase,
+    private val observeAmbientLight: ObserveAmbientLightUseCase,
+    private val triggerHapticPulse: TriggerHapticPulseUseCase
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(DoctorUiState())
+    val uiState: StateFlow<DoctorUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            observePatients().collect { list ->
+                val currentSelected = _uiState.value.selectedPatient ?: list.firstOrNull()
+                _uiState.update { it.copy(patients = list, selectedPatient = currentSelected) }
+                if (currentSelected != null && _uiState.value.currentMeasurements.isEmpty()) {
+                    loadEvolution(currentSelected)
+                }
+            }
+        }
+        viewModelScope.launch {
+            observeThemePreference().collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+        viewModelScope.launch {
+            observeAmbientLight().collect { lux ->
+                _uiState.update { it.copy(ambientLux = lux) }
+            }
+        }
+    }
+
+    fun selectTab(tab: DoctorTab) {
+        _uiState.update { it.copy(activeTab = tab, isEditingRecord = false) }
+    }
+
+    fun openEvolution(patient: PatientRecord) {
+        _uiState.update { it.copy(selectedPatient = patient, activeTab = DoctorTab.EVOLUTION) }
+        loadEvolution(patient)
+    }
+
+    private fun loadEvolution(patient: PatientRecord) {
+        viewModelScope.launch {
+            val (current, previous) = getPatientEvolution(patient.id)
+            val trend = calculateTrend(current, previous)
+            _uiState.update {
+                it.copy(
+                    currentMeasurements = current,
+                    trend = trend
+                )
+            }
+        }
+    }
+
+    fun startNewRecord() {
+        _uiState.update {
+            it.copy(
+                isEditingRecord = true,
+                formError = null,
+                editingRecord = PatientRecord(
+                    id = "p_${System.currentTimeMillis()}",
+                    patientName = "",
+                    patientEmail = "",
+                    condition = "",
+                    targetRange = "70–130 mg/dL",
+                    medicationPlan = "",
+                    trackGlucose = true,
+                    trackBloodPressure = false,
+                    latestValueLabel = "Sin mediciones aún"
+                )
+            )
+        }
+    }
+
+    fun startEditRecord(patient: PatientRecord) {
+        _uiState.update {
+            it.copy(
+                isEditingRecord = true,
+                formError = null,
+                editingRecord = patient
+            )
+        }
+    }
+
+    fun cancelEdit() {
+        _uiState.update { it.copy(isEditingRecord = false, editingRecord = null, formError = null) }
+    }
+
+    fun saveRecord(record: PatientRecord) {
+        viewModelScope.launch {
+            val result = saveMedicalRecord(record)
+            result.onSuccess {
+                triggerHapticPulse(50L)
+                _uiState.update {
+                    it.copy(isEditingRecord = false, editingRecord = null, formError = null)
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(formError = err.message ?: "Error al guardar") }
+            }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            updateThemePreference(mode)
+            triggerHapticPulse(30L)
+        }
+    }
+}

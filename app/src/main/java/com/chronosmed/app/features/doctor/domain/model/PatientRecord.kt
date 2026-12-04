@@ -1,0 +1,36 @@
+package com.chronosmed.app.features.doctor.domain.model
+
+data class PatientRecord(
+    val id: String,
+    val patientName: String,
+    val patientEmail: String,
+    val condition: String,
+    val targetRange: String,
+    val medicationPlan: String,
+    val trackGlucose: Boolean,
+    val trackBloodPressure: Boolean,
+    val latestValueLabel: String
+)
+
+data class MeasurementEntry(
+    val id: String,
+    val value: Double,
+    val unit: String,
+    val timestampLabel: String,
+    val note: String
+)
+
+enum class TrendDirection {
+    IMPROVED,
+    STABLE,
+    INCREASED,
+    NO_DATA
+}
+
+data class ClinicalTrend(
+    val currentMean: Double,
+    val previousMean: Double?,
+    val deltaValue: Double?,
+    val deltaPercent: Double?,
+    val direction: TrendDirection
+)
