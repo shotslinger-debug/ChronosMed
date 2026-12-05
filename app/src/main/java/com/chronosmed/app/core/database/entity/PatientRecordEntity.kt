@@ -1,0 +1,19 @@
+package com.chronosmed.app.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "patient_records")
+data class PatientRecordEntity(
+    @PrimaryKey val id: String,
+    val patientName: String,
+    val patientEmail: String,
+    val condition: String,
+    val targetRange: String,
+    val medicationPlan: String,
+    val trackGlucose: Boolean,
+    val trackBloodPressure: Boolean,
+    val latestValueLabel: String,
+    val syncStatus: String = SyncStatus.SYNCED.name,
+    val updatedAtEpochMs: Long = System.currentTimeMillis()
+)

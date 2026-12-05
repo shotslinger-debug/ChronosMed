@@ -1,6 +1,6 @@
 package com.chronosmed.app.features.doctor.di
 
-import com.chronosmed.app.features.doctor.data.repository.InMemoryDoctorRepositoryImpl
+import com.chronosmed.app.features.doctor.data.repository.RoomDoctorRepositoryImpl
 import com.chronosmed.app.features.doctor.domain.repository.DoctorRepository
 import dagger.Binds
 import dagger.Module
@@ -13,5 +13,5 @@ import javax.inject.Singleton
 abstract class DoctorModule {
     @Binds
     @Singleton
-    abstract fun bindDoctorRepository(impl: InMemoryDoctorRepositoryImpl): DoctorRepository
+    abstract fun bindDoctorRepository(impl: RoomDoctorRepositoryImpl): DoctorRepository
 }
