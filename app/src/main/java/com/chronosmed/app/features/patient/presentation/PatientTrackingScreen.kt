@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chronosmed.app.core.fcm.presentation.NotificationPermissionEffect
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.features.patient.domain.model.PatientPlan
@@ -53,6 +54,7 @@ fun PatientTrackingRootScreen(
     viewModel: PatientTrackingViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    NotificationPermissionEffect()
 
     PatientTrackingScreen(
         state = state,
