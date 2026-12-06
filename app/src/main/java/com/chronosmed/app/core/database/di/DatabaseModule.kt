@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.chronosmed.app.core.database.ChronosMedDatabase
 import com.chronosmed.app.core.database.dao.DoctorDao
 import com.chronosmed.app.core.database.dao.PatientPlanDao
+import com.chronosmed.app.core.database.dao.TrackingDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -46,6 +47,26 @@ object DatabaseModule {
         }
     }
 
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `tracking_measurements` (
+                    `id` TEXT NOT NULL,
+                    `measurementType` TEXT NOT NULL,
+                    `glucoseMgDl` REAL,
+                    `systolicMmHg` INTEGER,
+                    `diastolicMmHg` INTEGER,
+                    `note` TEXT NOT NULL,
+                    `recordedAtEpochMs` INTEGER NOT NULL,
+                    `syncStatus` TEXT NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideChronosMedDatabase(
@@ -55,7 +76,7 @@ object DatabaseModule {
         ChronosMedDatabase::class.java,
         DATABASE_NAME
     )
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()
 
     @Provides
@@ -64,4 +85,8 @@ object DatabaseModule {
     @Provides
     fun providePatientPlanDao(database: ChronosMedDatabase): PatientPlanDao =
         database.patientPlanDao()
+
+    @Provides
+    fun provideTrackingDao(database: ChronosMedDatabase): TrackingDao =
+        database.trackingDao()
 }
