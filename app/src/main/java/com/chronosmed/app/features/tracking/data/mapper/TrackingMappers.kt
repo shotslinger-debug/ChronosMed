@@ -1,9 +1,12 @@
 package com.chronosmed.app.features.tracking.data.mapper
 
+import com.chronosmed.app.core.database.entity.MedicationLogEntity
 import com.chronosmed.app.core.database.entity.SyncStatus
 import com.chronosmed.app.core.database.entity.TrackingMeasurementEntity
+import com.chronosmed.app.features.tracking.data.remote.dto.MedicationLogRequestDto
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
+import com.chronosmed.app.features.tracking.domain.model.MedicationLog
 import com.chronosmed.app.features.tracking.domain.model.TrackingMeasurement
 
 fun TrackingMeasurement.toEntity(): TrackingMeasurementEntity = when (reading) {
@@ -45,3 +48,32 @@ fun TrackingMeasurementEntity.toDomain(): TrackingMeasurement {
         syncStatus = runCatching { SyncStatus.valueOf(syncStatus) }.getOrDefault(SyncStatus.PENDING_UPLOAD)
     )
 }
+
+fun MedicationLog.toEntity(): MedicationLogEntity = MedicationLogEntity(
+    id = id,
+    medicationName = medicationName,
+    dosage = dosage,
+    photoUri = photoUri,
+    note = note,
+    takenAtEpochMs = takenAtEpochMs,
+    syncStatus = syncStatus.name
+)
+
+fun MedicationLogEntity.toDomain(): MedicationLog = MedicationLog(
+    id = id,
+    medicationName = medicationName,
+    dosage = dosage,
+    photoUri = photoUri,
+    note = note,
+    takenAtEpochMs = takenAtEpochMs,
+    syncStatus = runCatching { SyncStatus.valueOf(syncStatus) }.getOrDefault(SyncStatus.PENDING_UPLOAD)
+)
+
+fun MedicationLog.toRequestDto(): MedicationLogRequestDto = MedicationLogRequestDto(
+    clientLogId = id,
+    medicationName = medicationName,
+    dosage = dosage,
+    photoEvidenceRef = photoUri,
+    note = note,
+    takenAtEpochMs = takenAtEpochMs
+)

@@ -5,6 +5,7 @@ import com.chronosmed.app.core.database.dao.TrackingDao
 import com.chronosmed.app.core.sync.PendingSyncWorker
 import com.chronosmed.app.features.tracking.data.mapper.toDomain
 import com.chronosmed.app.features.tracking.data.mapper.toEntity
+import com.chronosmed.app.features.tracking.domain.model.MedicationLog
 import com.chronosmed.app.features.tracking.domain.model.TrackingMeasurement
 import com.chronosmed.app.features.tracking.domain.repository.TrackingRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,6 +25,14 @@ class RoomTrackingRepositoryImpl @Inject constructor(
 
     override suspend fun saveMeasurement(measurement: TrackingMeasurement) {
         trackingDao.upsertMeasurement(measurement.toEntity())
+        PendingSyncWorker.enqueue(appContext)
+    }
+
+    override fun observeMedicationLogs(): Flow<List<MedicationLog>> =
+        trackingDao.observeMedicationLogs().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun saveMedicationLog(log: MedicationLog) {
+        trackingDao.upsertMedicationLog(log.toEntity())
         PendingSyncWorker.enqueue(appContext)
     }
 }

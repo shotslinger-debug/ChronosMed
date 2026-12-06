@@ -67,6 +67,25 @@ object DatabaseModule {
         }
     }
 
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `medication_logs` (
+                    `id` TEXT NOT NULL,
+                    `medicationName` TEXT NOT NULL,
+                    `dosage` TEXT NOT NULL,
+                    `photoUri` TEXT NOT NULL,
+                    `note` TEXT NOT NULL,
+                    `takenAtEpochMs` INTEGER NOT NULL,
+                    `syncStatus` TEXT NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideChronosMedDatabase(
@@ -76,7 +95,7 @@ object DatabaseModule {
         ChronosMedDatabase::class.java,
         DATABASE_NAME
     )
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
         .build()
 
     @Provides

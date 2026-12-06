@@ -2,6 +2,7 @@ package com.chronosmed.app.features.tracking.domain.usecase
 
 import com.chronosmed.app.core.database.entity.SyncStatus
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
+import com.chronosmed.app.features.tracking.domain.model.MedicationLog
 import com.chronosmed.app.features.tracking.domain.model.TrackingMeasurement
 import com.chronosmed.app.features.tracking.domain.repository.TrackingRepository
 import kotlinx.coroutines.flow.Flow
@@ -73,5 +74,10 @@ class SaveMeasurementUseCaseTest {
             saved.add(measurement)
             flow.value = saved.toList()
         }
+
+        override fun observeMedicationLogs(): Flow<List<MedicationLog>> =
+            MutableStateFlow(emptyList())
+
+        override suspend fun saveMedicationLog(log: MedicationLog) = Unit
     }
 }
