@@ -28,6 +28,7 @@ fun AppNavHost(
     cameraDataSource: CameraDataSource,
     deepLinkTarget: FcmDeepLinkTarget? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    onLogout: (() -> Unit)? = null,
     authContent: @Composable (onAuthenticated: (UserSession) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
@@ -143,11 +144,17 @@ fun AppNavHost(
         }
 
         composable(AppDestination.PATIENT) {
-            PatientTrackingRootScreen(cameraDataSource = cameraDataSource)
+            PatientTrackingRootScreen(
+                cameraDataSource = cameraDataSource,
+                onOpenContact = { navController.navigate(AppDestination.CONTACT) },
+                onLogout = onLogout
+            )
         }
 
         composable(AppDestination.CONTACT) {
-            ContactRootScreen()
+            ContactRootScreen(
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun ContactRootScreen(
     contactEmail: String = "soporte@chronosmed.app",
     contactPhone: String = "+529611234567",
+    onBack: (() -> Unit)? = null,
     viewModel: ContactViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,7 +64,8 @@ fun ContactRootScreen(
             } else {
                 viewModel.clearIntentWarning()
             }
-        }
+        },
+        onBack = onBack
     )
 }
 
@@ -75,12 +78,23 @@ fun ContactScreen(
     onSendClick: () -> Unit,
     onEmailClick: () -> Unit,
     onPhoneClick: () -> Unit,
-    onWhatsAppClick: () -> Unit
+    onWhatsAppClick: () -> Unit,
+    onBack: (() -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("ChronosMed · Contáctame") },
+                navigationIcon = {
+                    if (onBack != null) {
+                        TextButton(onClick = onBack) {
+                            Text(
+                                text = "Volver",
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary

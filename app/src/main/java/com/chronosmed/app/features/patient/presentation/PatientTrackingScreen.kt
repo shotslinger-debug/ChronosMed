@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -51,6 +52,8 @@ import java.util.Locale
 @Composable
 fun PatientTrackingRootScreen(
     cameraDataSource: CameraDataSource,
+    onOpenContact: (() -> Unit)? = null,
+    onLogout: (() -> Unit)? = null,
     viewModel: PatientTrackingViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,7 +73,9 @@ fun PatientTrackingRootScreen(
         onSystolicInputChange = viewModel::updateSystolicInput,
         onDiastolicInputChange = viewModel::updateDiastolicInput,
         onMeasurementNoteChange = viewModel::updateMeasurementNote,
-        onSaveMeasurement = viewModel::saveMeasurement
+        onSaveMeasurement = viewModel::saveMeasurement,
+        onOpenContact = onOpenContact,
+        onLogout = onLogout
     )
 }
 
@@ -90,12 +95,32 @@ fun PatientTrackingScreen(
     onSystolicInputChange: (String) -> Unit,
     onDiastolicInputChange: (String) -> Unit,
     onMeasurementNoteChange: (String) -> Unit,
-    onSaveMeasurement: () -> Unit
+    onSaveMeasurement: () -> Unit,
+    onOpenContact: (() -> Unit)? = null,
+    onLogout: (() -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("ChronosMed · Mi Bitácora") },
+                actions = {
+                    if (onOpenContact != null) {
+                        TextButton(onClick = onOpenContact) {
+                            Text(
+                                text = "Contacto",
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                    if (onLogout != null) {
+                        TextButton(onClick = onLogout) {
+                            Text(
+                                text = "Salir",
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
