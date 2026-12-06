@@ -22,3 +22,43 @@ Aplicación móvil nativa para Android (*Compose-First*, MVVM, Clean Architectur
 | **Proceso 2: Bitácora Paciente Offline (`Room` + `@HiltWorker` + Foto + Fecha Auto)** | Colaborador (Room/Worker) | **Responsable** (UI/VM + CameraX + Registro) |
 | **Proceso 3: Gráfica de Líneas, Media/Comparativa, Contáctame y Estados UI** | **Responsable** (Gráfica + `CalculateClinicalTrendUseCase`) | **Responsable** (Contáctame + Intents + Estados UI) |
 | **Pruebas Unitarias en JVM (`UseCases` y `ViewModels` con Fakes)** | **Responsable** (`UseCases`: Auth, Tendencia/Media, Hardware) | **Responsable** (`ViewModels`: Bitácora, Evolución, Login) |
+
+## Configuración de Entorno (Sin Secretos)
+
+- **URL base de API**: definida en `app/build.gradle.kts` mediante `buildConfigField("String", "API_BASE_URL", ...)` y consumida por `NetworkModule`. No almacenar tokens ni contraseñas en el código fuente; el JWT se guarda en tiempo de ejecución vía `DataStoreSessionManagerImpl`.
+- **Firebase / FCM**: cuando se habilite el módulo de notificaciones, colocar `app/google-services.json` únicamente en local (excluido del repositorio) y nunca commitear credenciales de cuenta de servicio.
+
+## Comandos de Verificación
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:assembleDebug
+```
+
+## Endpoints Consumidos por Bitácora y Contacto
+
+| Método y Ruta | Uso en la App | Capa / Archivo |
+| :--- | :--- | :--- |
+| `GET /api/patients/my-record` | Consulta y cachea en Room (`patient_plan`) el plan médico del paciente. | `PatientPlanApiService` |
+| `POST /api/measurements` | Sube mediciones pendientes de glucosa y presión arterial desde `PendingSyncWorker`. | `TrackingRemoteApiService` |
+| `POST /api/medications/logs` | Sube tomas pendientes con evidencia fotográfica (`multipart/form-data`) y timestamp original. | `TrackingRemoteApiService` |
+| `POST /api/contact` | Envía mensajes del módulo Contáctame. | `ContactApiService` |
+
+## Demostración del Modo Offline y Sincronización
+
+1. Con conexión activa, abrir la bitácora del paciente para sincronizar y cachear el plan médico en Room (`patient_plan`).
+2. Activar **Modo Avión** en el dispositivo.
+3. Verificar que el último plan médico sigue visible desde Room.
+4. Capturar una fotografía de medicación con CameraX y registrar la toma (`LogMedicationWithPhotoUseCase`); comprobar el aviso de luz baja si `ambientLux < 15 lx` y la confirmación háptica.
+5. Registrar una medición de glucosa o presión arterial (`SaveMeasurementUseCase`); ambos registros quedan en Room con estado `PENDING_UPLOAD` y timestamp automático.
+6. Desactivar **Modo Avión**: WorkManager (`PendingSyncWorker`, con `NetworkType.CONNECTED` y `BackoffPolicy.EXPONENTIAL`) ejecuta `PendingSyncProcessor` y marca como `SYNCED` únicamente los registros confirmados con respuesta exitosa.
+
+## Pruebas Unitarias Realizadas
+
+- `OfflineFirstPatientPlanRepositoryTest`: refresco exitoso con `MockWebServer` y conservación de caché en modo offline.
+- `SaveMeasurementUseCaseTest`: validaciones de glucosa/presión, timestamp automático y estado `PENDING_UPLOAD`.
+- `LogMedicationWithPhotoUseCaseTest`: persistencia offline de toma con foto y mapeo al contrato remoto.
+- `PendingSyncProcessorTest`: reintentos parciales con `MockWebServer` e idempotencia tras marcar `SYNCED`.
+- `SendContactMessageUseCaseTest`: validación de asunto/mensaje y envío a `POST /api/contact`.
+- `PatientTrackingViewModelTest`: carga de plan, plan vacío, error/reintento, validaciones, guardado offline, háptica y sensor de luz con fakes.
+- `DoctorViewModelTest`: evolución actual/anterior, tendencia `IMPROVED`, estado vacío `NO_DATA` y guardado con háptica.
