@@ -2,6 +2,7 @@ package com.chronosmed.app.core.sync
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -9,27 +10,25 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.chronosmed.app.core.database.dao.DoctorDao
-import com.chronosmed.app.core.database.entity.SyncStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import java.util.concurrent.TimeUnit
 
 @HiltWorker
 class PendingSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
-    private val doctorDao: DoctorDao
+    private val pendingSyncProcessor: PendingSyncProcessor
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
         return runCatching {
-            val pendingPatients = doctorDao.getPatientsBySyncStatus(SyncStatus.PENDING_UPLOAD.name)
-            val pendingMeasurements = doctorDao.getMeasurementsBySyncStatus(SyncStatus.PENDING_UPLOAD.name)
-            if (pendingPatients.isEmpty() && pendingMeasurements.isEmpty()) {
-                return Result.success()
+            val batchResult = pendingSyncProcessor.syncAllPending()
+            if (batchResult.hasFailures) {
+                Result.retry()
+            } else {
+                Result.success()
             }
-            // La sincronización remota contra la API HTTPS se conecta en la etapa de DoctorApiService.
-            Result.success()
         }.getOrElse {
             Result.retry()
         }
@@ -37,6 +36,7 @@ class PendingSyncWorker @AssistedInject constructor(
 
     companion object {
         private const val UNIQUE_WORK_NAME = "chronosmed_pending_sync"
+        private const val BACKOFF_DELAY_SECONDS = 30L
 
         fun enqueue(context: Context) {
             val constraints = Constraints.Builder()
@@ -45,6 +45,11 @@ class PendingSyncWorker @AssistedInject constructor(
 
             val request = OneTimeWorkRequestBuilder<PendingSyncWorker>()
                 .setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    BACKOFF_DELAY_SECONDS,
+                    TimeUnit.SECONDS
+                )
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(

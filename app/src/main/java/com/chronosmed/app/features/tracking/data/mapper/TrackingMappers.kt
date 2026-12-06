@@ -3,6 +3,7 @@ package com.chronosmed.app.features.tracking.data.mapper
 import com.chronosmed.app.core.database.entity.MedicationLogEntity
 import com.chronosmed.app.core.database.entity.SyncStatus
 import com.chronosmed.app.core.database.entity.TrackingMeasurementEntity
+import com.chronosmed.app.features.tracking.data.remote.dto.MeasurementUploadRequestDto
 import com.chronosmed.app.features.tracking.data.remote.dto.MedicationLogRequestDto
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
@@ -77,3 +78,14 @@ fun MedicationLog.toRequestDto(): MedicationLogRequestDto = MedicationLogRequest
     note = note,
     takenAtEpochMs = takenAtEpochMs
 )
+
+fun TrackingMeasurementEntity.toUploadRequestDto(): MeasurementUploadRequestDto =
+    MeasurementUploadRequestDto(
+        clientMeasurementId = id,
+        measurementType = measurementType,
+        glucoseMgDl = glucoseMgDl,
+        systolicMmHg = systolicMmHg,
+        diastolicMmHg = diastolicMmHg,
+        note = note,
+        recordedAtEpochMs = recordedAtEpochMs
+    )
