@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +49,11 @@ fun CapturedPhotoPreview(
 }
 
 private fun decodeScaledBitmap(rawUri: String): Bitmap? = runCatching {
-    val file = if (rawUri.startsWith("file:")) File(URI(rawUri)) else File(rawUri)
+    val file = if (rawUri.startsWith("file:")) {
+        Uri.parse(rawUri).path?.let { File(it) } ?: File(URI(rawUri))
+    } else {
+        File(rawUri)
+    }
     if (!file.exists()) return null
 
     val options = BitmapFactory.Options().apply {
