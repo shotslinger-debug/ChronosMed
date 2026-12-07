@@ -7,6 +7,7 @@ import com.chronosmed.app.core.settings.domain.usecase.ObserveThemePreferenceUse
 import com.chronosmed.app.features.auth.domain.usecase.LoginUseCase
 import com.chronosmed.app.features.auth.domain.usecase.LogoutUseCase
 import com.chronosmed.app.features.auth.domain.usecase.ObserveSessionUseCase
+import com.chronosmed.app.features.auth.domain.usecase.RegisterAuthDeviceTokenUseCase
 import com.chronosmed.app.features.auth.domain.usecase.RegisterUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -24,7 +25,8 @@ class AuthViewModel @Inject constructor(
     private val observeThemePreferenceUseCase: ObserveThemePreferenceUseCase,
     private val loginUseCase: LoginUseCase,
     private val registerUseCase: RegisterUseCase,
-    private val logoutUseCase: LogoutUseCase
+    private val logoutUseCase: LogoutUseCase,
+    private val registerAuthDeviceTokenUseCase: RegisterAuthDeviceTokenUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -116,6 +118,13 @@ class AuthViewModel @Inject constructor(
     fun logout(fcmToken: String? = null) {
         viewModelScope.launch {
             logoutUseCase(fcmToken)
+        }
+    }
+
+    fun registerDeviceToken(fcmToken: String) {
+        if (fcmToken.isBlank()) return
+        viewModelScope.launch {
+            registerAuthDeviceTokenUseCase(fcmToken)
         }
     }
 }

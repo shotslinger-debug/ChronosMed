@@ -102,7 +102,9 @@ fun AppNavHost(
                 onStartEditRecord = doctorViewModel::startEditRecord,
                 onCancelEdit = doctorViewModel::cancelEdit,
                 onSaveRecord = doctorViewModel::saveRecord,
-                onSetThemeMode = doctorViewModel::setThemeMode
+                onSetThemeMode = doctorViewModel::setThemeMode,
+                onOpenContact = { navController.navigate(AppDestination.CONTACT) },
+                onLogout = onLogout
             )
         }
 
@@ -139,7 +141,9 @@ fun AppNavHost(
                 onStartEditRecord = doctorViewModel::startEditRecord,
                 onCancelEdit = doctorViewModel::cancelEdit,
                 onSaveRecord = doctorViewModel::saveRecord,
-                onSetThemeMode = doctorViewModel::setThemeMode
+                onSetThemeMode = doctorViewModel::setThemeMode,
+                onOpenContact = { navController.navigate(AppDestination.CONTACT) },
+                onLogout = onLogout
             )
         }
 
