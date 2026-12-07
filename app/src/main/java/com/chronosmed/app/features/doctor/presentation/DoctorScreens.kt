@@ -102,8 +102,8 @@ fun DoctorRootScreen(
                 NavigationBarItem(
                     selected = state.activeTab == DoctorTab.EVOLUTION,
                     onClick = { onSelectTab(DoctorTab.EVOLUTION) },
-                    icon = { Text("📈") },
-                    label = { Text("Evolución") }
+                    icon = { Text("📋") },
+                    label = { Text("Expediente") }
                 )
                 NavigationBarItem(
                     selected = state.activeTab == DoctorTab.SETTINGS,
@@ -142,7 +142,10 @@ fun DoctorRootScreen(
                         onEdit = onStartEditRecord,
                         onOpenEvolution = onOpenEvolution
                     )
-                    DoctorTab.EVOLUTION -> EvolutionSection(state = state)
+                    DoctorTab.EVOLUTION -> PatientRecordDetailSection(
+                        state = state,
+                        onEdit = onStartEditRecord
+                    )
                     DoctorTab.SETTINGS -> DoctorSettingsSection(
                         themeMode = state.themeMode,
                         patientsCount = state.patients.size,
@@ -205,7 +208,7 @@ private fun PatientsListSection(
                                 onClick = { onOpenEvolution(patient) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Ver Gráfica")
+                                Text("Ver Expediente")
                             }
                         }
                     }
@@ -512,40 +515,100 @@ private fun RecordEditorForm(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EvolutionSection(state: DoctorUiState) {
+private fun PatientRecordDetailSection(
+    state: DoctorUiState,
+    onEdit: (PatientRecord) -> Unit
+) {
     val patient = state.selectedPatient
     if (patient == null) {
-        Text("Selecciona un paciente para ver su evolución.")
+        Text("Selecciona un paciente en la pestaña Pacientes para consultar su expediente.")
         return
     }
     val trend = state.trend
+    val medList = patient.medicationPlan
+        .split(',', ';', '\n')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+    val enabledLabels = buildList {
+        if (patient.trackGlucose) add("Glucosa")
+        if (patient.trackBloodPressure) add("Presión arterial")
+        if (patient.trackHeartRate) add("Frec. cardíaca")
+        if (patient.trackSpo2) add("SpO₂")
+        if (patient.trackWeight) add("Peso")
+    }
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(
-                text = "${patient.patientName} · Evolución",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = patient.condition,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = patient.patientName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${patient.condition} · ${patient.patientEmail}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(onClick = { onEdit(patient) }) {
+                    Text("Editar")
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Resumen clínico", fontWeight = FontWeight.Bold)
+                    Text("Meta clínica: ${patient.targetRange}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Último registro: ${patient.latestValueLabel}", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = "Gráfica de Líneas y Media",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "Mediciones habilitadas:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    EvolutionLineChart(
-                        entries = state.currentMeasurements,
-                        meanValue = trend?.currentMean
-                    )
+                    if (enabledLabels.isEmpty()) {
+                        Text("Ninguna medición habilitada", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            enabledLabels.forEach { label ->
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {},
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Plan de medicación activo", fontWeight = FontWeight.Bold)
+                    if (medList.isEmpty()) {
+                        Text("Sin medicamentos registrados", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        medList.forEach { med ->
+                            Text("• $med", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
         }
@@ -574,7 +637,7 @@ private fun EvolutionSection(state: DoctorUiState) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Comparativa", style = MaterialTheme.typography.labelMedium)
+                            Text("Tendencia", style = MaterialTheme.typography.labelMedium)
                             val label = when (trend.direction) {
                                 TrendDirection.IMPROVED -> "Mejoró"
                                 TrendDirection.STABLE -> "Estable"
@@ -591,6 +654,22 @@ private fun EvolutionSection(state: DoctorUiState) {
                             )
                         }
                     }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Evolución histórica",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EvolutionLineChart(
+                        entries = state.currentMeasurements,
+                        meanValue = trend?.currentMean
+                    )
                 }
             }
         }
