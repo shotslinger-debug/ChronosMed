@@ -10,6 +10,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.chronosmed.app.features.doctor.data.sync.DoctorPendingSyncProcessor
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
@@ -18,13 +19,15 @@ import java.util.concurrent.TimeUnit
 class PendingSyncWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
-    private val pendingSyncProcessor: PendingSyncProcessor
+    private val pendingSyncProcessor: PendingSyncProcessor,
+    private val doctorPendingSyncProcessor: DoctorPendingSyncProcessor
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
         return runCatching {
-            val batchResult = pendingSyncProcessor.syncAllPending()
-            if (batchResult.hasFailures) {
+            val trackingResult = pendingSyncProcessor.syncAllPending()
+            val doctorResult = doctorPendingSyncProcessor.syncPendingPatientRecords()
+            if (trackingResult.hasFailures || doctorResult.hasFailures) {
                 Result.retry()
             } else {
                 Result.success()
