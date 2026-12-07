@@ -55,5 +55,26 @@ class SaveMeasurementUseCase(
                 else -> null
             }
         }
+        is MeasurementReading.HeartRate -> {
+            if (reading.bpm !in 30..240) {
+                "La frecuencia cardíaca debe estar entre 30 y 240 lpm."
+            } else {
+                null
+            }
+        }
+        is MeasurementReading.Spo2 -> {
+            if (reading.percentage !in 50..100) {
+                "La saturación de oxígeno (SpO₂) debe estar entre 50 y 100%."
+            } else {
+                null
+            }
+        }
+        is MeasurementReading.Weight -> {
+            if (!reading.kg.isFinite() || reading.kg < 15.0 || reading.kg > 400.0) {
+                "Ingresa un peso válido entre 15 y 400 kg."
+            } else {
+                null
+            }
+        }
     }
 }

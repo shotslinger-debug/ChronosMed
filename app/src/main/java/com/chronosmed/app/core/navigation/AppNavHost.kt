@@ -104,7 +104,11 @@ fun AppNavHost(
                 onSaveRecord = doctorViewModel::saveRecord,
                 onSetThemeMode = doctorViewModel::setThemeMode,
                 onOpenContact = { navController.navigate(AppDestination.CONTACT) },
-                onLogout = onLogout
+                onLogout = onLogout,
+                cameraDataSource = cameraDataSource,
+                onOpenRecipeCamera = doctorViewModel::openRecipeCamera,
+                onCloseRecipeCamera = doctorViewModel::closeRecipeCamera,
+                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto
             )
         }
 
@@ -143,7 +147,11 @@ fun AppNavHost(
                 onSaveRecord = doctorViewModel::saveRecord,
                 onSetThemeMode = doctorViewModel::setThemeMode,
                 onOpenContact = { navController.navigate(AppDestination.CONTACT) },
-                onLogout = onLogout
+                onLogout = onLogout,
+                cameraDataSource = cameraDataSource,
+                onOpenRecipeCamera = doctorViewModel::openRecipeCamera,
+                onCloseRecipeCamera = doctorViewModel::closeRecipeCamera,
+                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto
             )
         }
 

@@ -166,7 +166,13 @@ class PatientTrackingViewModelTest {
         assertNull(state.capturedPhotoUri)
         assertEquals(1, hapticRepository.pulseCount)
         assertEquals(1, state.medicationLogs.size)
-        assertEquals("Metformina", state.medicationLogs.first().medicationName)
+        assertEquals("Metformina 850 mg", state.medicationLogs.first().medicationName)
+        assertEquals(1, state.medicationSchedules.size)
+        assertEquals(1_765_000_000_000L, state.medicationSchedules.first().firstTakenEpochMs)
+        assertEquals(
+            1_765_000_000_000L + 12 * 3_600_000L,
+            state.medicationSchedules.first().nextDueEpochMs
+        )
     }
 
     @Test

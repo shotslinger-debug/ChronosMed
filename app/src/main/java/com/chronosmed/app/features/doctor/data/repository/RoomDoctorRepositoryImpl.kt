@@ -11,6 +11,7 @@ import com.chronosmed.app.features.doctor.data.mapper.toDomain
 import com.chronosmed.app.features.doctor.data.mapper.toEntity
 import com.chronosmed.app.features.doctor.data.mapper.toRequestDto
 import com.chronosmed.app.features.doctor.data.remote.api.DoctorApiService
+import com.chronosmed.app.features.doctor.domain.model.DoctorMedicationLog
 import com.chronosmed.app.features.doctor.domain.model.MeasurementEntry
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.repository.DoctorRepository
@@ -34,6 +35,7 @@ class RoomDoctorRepositoryImpl @Inject constructor(
 
     private val seedMutex = Mutex()
     private var seeded = false
+    private val cachedMedicationLogs = mutableMapOf<String, List<DoctorMedicationLog>>()
 
     override fun observePatients(): Flow<List<PatientRecord>> =
         doctorDao.observePatients()
@@ -74,6 +76,9 @@ class RoomDoctorRepositoryImpl @Inject constructor(
         return current to previous
     }
 
+    override suspend fun getPatientMedicationLogs(patientId: String): List<DoctorMedicationLog> =
+        cachedMedicationLogs[patientId].orEmpty()
+
     private suspend fun refreshPatientsFromRemote() {
         safeApiCall(json) { doctorApiService.getPatientRecords() }
             .onSuccess { remoteList ->
@@ -86,6 +91,7 @@ class RoomDoctorRepositoryImpl @Inject constructor(
     private suspend fun refreshEvolutionFromRemote(patientId: String) {
         safeApiCall(json) { doctorApiService.getPatientEvolution(patientId) }
             .onSuccess { response ->
+                cachedMedicationLogs[patientId] = response.medicationLogs.map { it.toDomain() }
                 val baseTime = System.currentTimeMillis()
                 val mappedCurrent = response.current.mapIndexed { idx, dto ->
                     dto.toEntity(

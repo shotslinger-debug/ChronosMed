@@ -1,7 +1,12 @@
 package com.chronosmed.app.features.doctor.presentation
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,11 +38,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
+import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
+import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
+import com.chronosmed.app.features.doctor.domain.model.DoctorMedicationLog
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.model.TrendDirection
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,8 +65,20 @@ fun DoctorRootScreen(
     onSaveRecord: (PatientRecord) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onOpenContact: (() -> Unit)? = null,
-    onLogout: (() -> Unit)? = null
+    onLogout: (() -> Unit)? = null,
+    cameraDataSource: CameraDataSource? = null,
+    onOpenRecipeCamera: (() -> Unit)? = null,
+    onCloseRecipeCamera: (() -> Unit)? = null,
+    onCaptureRecipePhoto: (() -> Unit)? = null
 ) {
+    BackHandler(enabled = state.isEditingRecord || state.activeTab != DoctorTab.PATIENTS) {
+        if (state.isEditingRecord) {
+            onCancelEdit()
+        } else {
+            onSelectTab(DoctorTab.PATIENTS)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -91,8 +118,8 @@ fun DoctorRootScreen(
                 NavigationBarItem(
                     selected = state.activeTab == DoctorTab.EVOLUTION,
                     onClick = { onSelectTab(DoctorTab.EVOLUTION) },
-                    icon = { Text("📈") },
-                    label = { Text("Evolución") }
+                    icon = { Text("📋") },
+                    label = { Text("Expediente") }
                 )
                 NavigationBarItem(
                     selected = state.activeTab == DoctorTab.SETTINGS,
@@ -113,6 +140,13 @@ fun DoctorRootScreen(
                 RecordEditorForm(
                     initial = state.editingRecord,
                     error = state.formError,
+                    cameraDataSource = cameraDataSource,
+                    isRecipeCameraOpen = state.isRecipeCameraOpen,
+                    isCapturingRecipePhoto = state.isCapturingRecipePhoto,
+                    recipePhotoUri = state.recipePhotoUri,
+                    onOpenRecipeCamera = onOpenRecipeCamera,
+                    onCloseRecipeCamera = onCloseRecipeCamera,
+                    onCaptureRecipePhoto = onCaptureRecipePhoto,
                     onCancel = onCancelEdit,
                     onSave = onSaveRecord
                 )
@@ -124,11 +158,16 @@ fun DoctorRootScreen(
                         onEdit = onStartEditRecord,
                         onOpenEvolution = onOpenEvolution
                     )
-                    DoctorTab.EVOLUTION -> EvolutionSection(state = state)
-                    DoctorTab.SETTINGS -> SettingsAndHardwareSection(
+                    DoctorTab.EVOLUTION -> PatientRecordDetailSection(
+                        state = state,
+                        onEdit = onStartEditRecord
+                    )
+                    DoctorTab.SETTINGS -> DoctorSettingsSection(
                         themeMode = state.themeMode,
-                        ambientLux = state.ambientLux,
-                        onSetThemeMode = onSetThemeMode
+                        patientsCount = state.patients.size,
+                        onSetThemeMode = onSetThemeMode,
+                        onOpenContact = onOpenContact,
+                        onLogout = onLogout
                     )
                 }
             }
@@ -185,7 +224,7 @@ private fun PatientsListSection(
                                 onClick = { onOpenEvolution(patient) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Ver Gráfica")
+                                Text("Ver Expediente")
                             }
                         }
                     }
@@ -195,10 +234,18 @@ private fun PatientsListSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordEditorForm(
     initial: PatientRecord,
     error: String?,
+    cameraDataSource: CameraDataSource?,
+    isRecipeCameraOpen: Boolean,
+    isCapturingRecipePhoto: Boolean,
+    recipePhotoUri: String?,
+    onOpenRecipeCamera: (() -> Unit)?,
+    onCloseRecipeCamera: (() -> Unit)?,
+    onCaptureRecipePhoto: (() -> Unit)?,
     onCancel: () -> Unit,
     onSave: (PatientRecord) -> Unit
 ) {
@@ -206,9 +253,33 @@ private fun RecordEditorForm(
     var email by remember(initial.id) { mutableStateOf(initial.patientEmail) }
     var condition by remember(initial.id) { mutableStateOf(initial.condition) }
     var target by remember(initial.id) { mutableStateOf(initial.targetRange) }
-    var plan by remember(initial.id) { mutableStateOf(initial.medicationPlan) }
+    var medItems by remember(initial.id) {
+        mutableStateOf(
+            initial.medicationPlan
+                .split(',', ';', '\n')
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+        )
+    }
+    var medNameInput by remember(initial.id) { mutableStateOf("") }
+    var medStrengthInput by remember(initial.id) { mutableStateOf("") }
+    var medDoseInput by remember(initial.id) { mutableStateOf("") }
+    var medIntervalHours by remember(initial.id) { mutableStateOf("12") }
+    var medNotesInput by remember(initial.id) { mutableStateOf("") }
+    var trackGlucose by remember(initial.id) { mutableStateOf(initial.trackGlucose) }
+    var trackBloodPressure by remember(initial.id) { mutableStateOf(initial.trackBloodPressure) }
+    var trackHeartRate by remember(initial.id) { mutableStateOf(initial.trackHeartRate) }
+    var trackSpo2 by remember(initial.id) { mutableStateOf(initial.trackSpo2) }
+    var trackWeight by remember(initial.id) { mutableStateOf(initial.trackWeight) }
+    var nextAppointmentEpochMs by remember(initial.id) { mutableStateOf(initial.nextAppointmentEpochMs) }
+    val context = LocalContext.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text(
             text = "Expediente y Control Médico",
             style = MaterialTheme.typography.titleLarge,
@@ -238,13 +309,244 @@ private fun RecordEditorForm(
             label = { Text("Meta clínica") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = plan,
-            onValueChange = { plan = it },
-            label = { Text("Medicación e indicaciones") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2
+        Text(
+            text = "Plan de medicación",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
         )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = medNameInput,
+                    onValueChange = { medNameInput = it },
+                    label = { Text("Medicamento (ej. Metformina)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = medStrengthInput,
+                        onValueChange = { medStrengthInput = it },
+                        label = { Text("Gramaje (ej. 850 mg)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = medDoseInput,
+                        onValueChange = { medDoseInput = it },
+                        label = { Text("Dosis (ej. 1 tab)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text("Frecuencia:", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf("8", "12", "24").forEach { hours ->
+                        FilterChip(
+                            selected = medIntervalHours == hours,
+                            onClick = { medIntervalHours = hours },
+                            label = { Text("Cada ${hours}h") }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = medIntervalHours,
+                    onValueChange = { value ->
+                        if (value.all { it.isDigit() } && value.length <= 2) {
+                            medIntervalHours = value
+                        }
+                    },
+                    label = { Text("Cada cuántas horas (personalizado)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = medNotesInput,
+                    onValueChange = { medNotesInput = it },
+                    label = { Text("Indicaciones (ej. Después de comer)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        val nameClean = medNameInput.trim()
+                        if (nameClean.isNotBlank()) {
+                            val parts = buildList {
+                                add(nameClean)
+                                medStrengthInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                                medDoseInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                                val hrs = medIntervalHours.trim().ifBlank { "8" }
+                                add("Cada ${hrs}h")
+                                medNotesInput.trim().takeIf { it.isNotBlank() }?.let { add("($it)") }
+                            }
+                            medItems = medItems + parts.joinToString(" · ")
+                            medNameInput = ""
+                            medStrengthInput = ""
+                            medDoseInput = ""
+                            medNotesInput = ""
+                        }
+                    },
+                    enabled = medNameInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ Agregar medicamento al plan")
+                }
+            }
+        }
+        medItems.forEachIndexed { index, itemText ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = itemText,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        medItems = medItems.filterIndexed { i, _ -> i != index }
+                    }) {
+                        Text("Quitar")
+                    }
+                }
+            }
+        }
+        Text(
+            text = "Próxima cita médica",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = nextAppointmentEpochMs?.let {
+                        "Cita programada: ${formatDoctorDateTime(it)}"
+                    } ?: "Sin cita programada (se notificará 24h y 2h antes al paciente)",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply {
+                                nextAppointmentEpochMs?.let { timeInMillis = it }
+                            }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute ->
+                                            val chosen = Calendar.getInstance().apply {
+                                                set(year, month, day, hour, minute, 0)
+                                                set(Calendar.MILLISECOND, 0)
+                                            }
+                                            nextAppointmentEpochMs = chosen.timeInMillis
+                                        },
+                                        cal.get(Calendar.HOUR_OF_DAY),
+                                        cal.get(Calendar.MINUTE),
+                                        true
+                                    ).show()
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (nextAppointmentEpochMs == null) "Programar cita" else "Cambiar fecha/hora")
+                    }
+                    if (nextAppointmentEpochMs != null) {
+                        TextButton(onClick = { nextAppointmentEpochMs = null }) {
+                            Text("Quitar")
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            text = "Mediciones habilitadas para el paciente",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilterChip(
+                selected = trackGlucose,
+                onClick = { trackGlucose = !trackGlucose },
+                label = { Text(if (trackGlucose) "✓ Glucosa" else "Glucosa") }
+            )
+            FilterChip(
+                selected = trackBloodPressure,
+                onClick = { trackBloodPressure = !trackBloodPressure },
+                label = { Text(if (trackBloodPressure) "✓ Presión arterial" else "Presión arterial") }
+            )
+            FilterChip(
+                selected = trackHeartRate,
+                onClick = { trackHeartRate = !trackHeartRate },
+                label = { Text(if (trackHeartRate) "✓ Frec. cardíaca" else "Frec. cardíaca") }
+            )
+            FilterChip(
+                selected = trackSpo2,
+                onClick = { trackSpo2 = !trackSpo2 },
+                label = { Text(if (trackSpo2) "✓ SpO₂ (%)" else "SpO₂ (%)") }
+            )
+            FilterChip(
+                selected = trackWeight,
+                onClick = { trackWeight = !trackWeight },
+                label = { Text(if (trackWeight) "✓ Peso (kg)" else "Peso (kg)") }
+            )
+        }
+        if (cameraDataSource != null && onOpenRecipeCamera != null && onCloseRecipeCamera != null && onCaptureRecipePhoto != null) {
+            if (isRecipeCameraOpen) {
+                MedicationCameraPreviewSection(
+                    cameraDataSource = cameraDataSource,
+                    isCapturing = isCapturingRecipePhoto,
+                    onCaptureClick = onCaptureRecipePhoto,
+                    onCancelClick = onCloseRecipeCamera
+                )
+            } else {
+                OutlinedButton(
+                    onClick = onOpenRecipeCamera,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (recipePhotoUri == null) {
+                            "Adjuntar foto de receta médica"
+                        } else {
+                            "Receta adjunta · Volver a fotografiar"
+                        }
+                    )
+                }
+            }
+            if (recipePhotoUri != null) {
+                CapturedPhotoPreview(
+                    photoUri = recipePhotoUri,
+                    contentDescription = "Vista previa de la receta médica"
+                )
+                Text(
+                    text = "Receta capturada lista en el expediente.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
         if (error != null) {
             Text(text = error, color = MaterialTheme.colorScheme.error)
         }
@@ -254,13 +556,29 @@ private fun RecordEditorForm(
             }
             Button(
                 onClick = {
+                    val pendingDraft = medNameInput.trim().takeIf { it.isNotBlank() }?.let { nameClean ->
+                        buildList {
+                            add(nameClean)
+                            medStrengthInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                            medDoseInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                            add("Cada ${medIntervalHours.trim().ifBlank { "8" }}h")
+                            medNotesInput.trim().takeIf { it.isNotBlank() }?.let { add("($it)") }
+                        }.joinToString(" · ")
+                    }
+                    val finalPlan = (medItems + listOfNotNull(pendingDraft)).joinToString("; ")
                     onSave(
                         initial.copy(
                             patientName = name.trim(),
                             patientEmail = email.trim(),
                             condition = condition.trim(),
                             targetRange = target.trim(),
-                            medicationPlan = plan.trim()
+                            medicationPlan = finalPlan,
+                            trackGlucose = trackGlucose,
+                            trackBloodPressure = trackBloodPressure,
+                            trackHeartRate = trackHeartRate,
+                            trackSpo2 = trackSpo2,
+                            trackWeight = trackWeight,
+                            nextAppointmentEpochMs = nextAppointmentEpochMs
                         )
                     )
                 },
@@ -272,40 +590,135 @@ private fun RecordEditorForm(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EvolutionSection(state: DoctorUiState) {
+private fun PatientRecordDetailSection(
+    state: DoctorUiState,
+    onEdit: (PatientRecord) -> Unit
+) {
     val patient = state.selectedPatient
     if (patient == null) {
-        Text("Selecciona un paciente para ver su evolución.")
+        Text("Selecciona un paciente en la pestaña Pacientes para consultar su expediente.")
         return
     }
     val trend = state.trend
+    val medList = patient.medicationPlan
+        .split(',', ';', '\n')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+    val enabledLabels = buildList {
+        if (patient.trackGlucose) add("Glucosa")
+        if (patient.trackBloodPressure) add("Presión arterial")
+        if (patient.trackHeartRate) add("Frec. cardíaca")
+        if (patient.trackSpo2) add("SpO₂")
+        if (patient.trackWeight) add("Peso")
+    }
+    var selectedPeriodFilter by remember(patient.id) { mutableStateOf("WEEK") }
+    var selectedMedicationFilter by remember(patient.id) { mutableStateOf("ALL") }
+
+    val availableMedFilters = remember(state.medicationLogs) {
+        state.medicationLogs.map { it.medicationName }.distinct().sorted()
+    }
+    val nowMs = System.currentTimeMillis()
+    val filteredLogs = remember(state.medicationLogs, selectedPeriodFilter, selectedMedicationFilter) {
+        val periodCutoff = when (selectedPeriodFilter) {
+            "TODAY" -> nowMs - 24L * 60 * 60 * 1000L
+            "WEEK" -> nowMs - 7L * 24 * 60 * 60 * 1000L
+            else -> 0L
+        }
+        state.medicationLogs.filter { log ->
+            val matchesPeriod = log.takenAtEpochMs >= periodCutoff
+            val matchesMed = selectedMedicationFilter == "ALL" ||
+                log.medicationName.equals(selectedMedicationFilter, ignoreCase = true)
+            matchesPeriod && matchesMed
+        }
+    }
+    val groupedLogs = remember(filteredLogs, selectedPeriodFilter) {
+        filteredLogs.groupBy { log ->
+            if (selectedPeriodFilter == "ALL") {
+                formatDoctorWeekLabel(log.takenAtEpochMs)
+            } else {
+                formatDoctorDayLabel(log.takenAtEpochMs)
+            }
+        }
+    }
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(
-                text = "${patient.patientName} · Evolución",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = patient.condition,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = patient.patientName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${patient.condition} · ${patient.patientEmail}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(onClick = { onEdit(patient) }) {
+                    Text("Editar")
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Resumen clínico", fontWeight = FontWeight.Bold)
+                    Text("Meta clínica: ${patient.targetRange}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Último registro: ${patient.latestValueLabel}", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = "Gráfica de Líneas y Media",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "Próxima cita: ${patient.nextAppointmentEpochMs?.let { formatDoctorDateTime(it) } ?: "Sin cita programada"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    EvolutionLineChart(
-                        entries = state.currentMeasurements,
-                        meanValue = trend?.currentMean
+                    Text(
+                        text = "Mediciones habilitadas:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (enabledLabels.isEmpty()) {
+                        Text("Ninguna medición habilitada", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            enabledLabels.forEach { label ->
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {},
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Plan de medicación activo", fontWeight = FontWeight.Bold)
+                    if (medList.isEmpty()) {
+                        Text("Sin medicamentos registrados", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        medList.forEach { med ->
+                            Text("• $med", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
         }
@@ -334,7 +747,7 @@ private fun EvolutionSection(state: DoctorUiState) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Comparativa", style = MaterialTheme.typography.labelMedium)
+                            Text("Tendencia", style = MaterialTheme.typography.labelMedium)
                             val label = when (trend.direction) {
                                 TrendDirection.IMPROVED -> "Mejoró"
                                 TrendDirection.STABLE -> "Estable"
@@ -349,6 +762,90 @@ private fun EvolutionSection(state: DoctorUiState) {
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "Evolución histórica",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    EvolutionLineChart(
+                        entries = state.currentMeasurements,
+                        meanValue = trend?.currentMean
+                    )
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Tomas de medicación registradas", fontWeight = FontWeight.Bold)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedPeriodFilter == "TODAY",
+                            onClick = { selectedPeriodFilter = "TODAY" },
+                            label = { Text("Hoy") }
+                        )
+                        FilterChip(
+                            selected = selectedPeriodFilter == "WEEK",
+                            onClick = { selectedPeriodFilter = "WEEK" },
+                            label = { Text("Por días (7d)") }
+                        )
+                        FilterChip(
+                            selected = selectedPeriodFilter == "ALL",
+                            onClick = { selectedPeriodFilter = "ALL" },
+                            label = { Text("Por semanas") }
+                        )
+                    }
+                    if (availableMedFilters.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedMedicationFilter == "ALL",
+                                onClick = { selectedMedicationFilter = "ALL" },
+                                label = { Text("Todos los medicamentos") }
+                            )
+                            availableMedFilters.forEach { medName ->
+                                FilterChip(
+                                    selected = selectedMedicationFilter == medName,
+                                    onClick = { selectedMedicationFilter = medName },
+                                    label = { Text(medName) }
+                                )
+                            }
+                        }
+                    }
+                    if (groupedLogs.isEmpty()) {
+                        Text(
+                            text = "No hay tomas registradas en este filtro.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        groupedLogs.forEach { (groupLabel, logs) ->
+                            Text(
+                                text = groupLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            logs.forEach { log ->
+                                MedicationLogSummaryRow(log = log)
+                            }
                         }
                     }
                 }
@@ -380,50 +877,158 @@ private fun EvolutionSection(state: DoctorUiState) {
 }
 
 @Composable
-private fun SettingsAndHardwareSection(
-    themeMode: ThemeMode,
-    ambientLux: Float?,
-    onSetThemeMode: (ThemeMode) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun MedicationLogSummaryRow(log: DoctorMedicationLog) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(
-            text = "Apariencia y Sensor en Vivo",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
+            text = "${log.medicationName} ${log.dosage}".trim(),
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium
         )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tema de la App (DataStore)", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = themeMode == ThemeMode.SYSTEM,
-                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                        label = { Text("Auto (Sistema)") }
+        Text(
+            text = buildString {
+                append(formatDoctorDateTime(log.takenAtEpochMs))
+                if (log.note.isNotBlank()) {
+                    append(" · ${log.note}")
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun formatDoctorDateTime(epochMs: Long): String =
+    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(epochMs))
+
+private fun formatDoctorDayLabel(epochMs: Long): String =
+    SimpleDateFormat("EEEE dd/MM/yyyy", Locale("es", "MX")).format(Date(epochMs))
+
+private fun formatDoctorWeekLabel(epochMs: Long): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = epochMs }
+    return "Semana ${cal.get(Calendar.WEEK_OF_YEAR)} · ${cal.get(Calendar.YEAR)}"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DoctorSettingsSection(
+    themeMode: ThemeMode,
+    patientsCount: Int,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onOpenContact: (() -> Unit)?,
+    onLogout: (() -> Unit)?
+) {
+    var doctorDisplayName by remember { mutableStateOf("") }
+    var clinicSpecialty by remember { mutableStateOf("") }
+    var profileSaved by remember { mutableStateOf(false) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text(
+                text = "Ajustes del médico",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Datos del médico", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Corrige o actualiza tu nombre visible y especialidad de consulta.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FilterChip(
-                        selected = themeMode == ThemeMode.LIGHT,
-                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                        label = { Text("Claro") }
+                    OutlinedTextField(
+                        value = doctorDisplayName,
+                        onValueChange = {
+                            doctorDisplayName = it
+                            profileSaved = false
+                        },
+                        label = { Text("Nombre completo") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    FilterChip(
-                        selected = themeMode == ThemeMode.DARK,
-                        onClick = { onSetThemeMode(ThemeMode.DARK) },
-                        label = { Text("Oscuro Noche") }
+                    OutlinedTextField(
+                        value = clinicSpecialty,
+                        onValueChange = {
+                            clinicSpecialty = it
+                            profileSaved = false
+                        },
+                        label = { Text("Especialidad o consultorio") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Button(
+                        onClick = { profileSaved = doctorDisplayName.isNotBlank() },
+                        enabled = doctorDisplayName.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Guardar datos del médico")
+                    }
+                    if (profileSaved) {
+                        Text(
+                            text = "Datos actualizados para tu sesión actual.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Hardware 1 · Sensor de Luz (callbackFlow)", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
-                val luxText = when {
-                    ambientLux == null -> "Leyendo Sensor.TYPE_LIGHT..."
-                    ambientLux < 0f -> "Sensor de luz no disponible en este dispositivo"
-                    ambientLux < 40f -> String.format(Locale.US, "%.1f lux (Muy oscuro para foto)", ambientLux)
-                    else -> String.format(Locale.US, "%.1f lux (Iluminación adecuada)", ambientLux)
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Apariencia", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Elige el tema visual más cómodo para tu jornada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                            label = { Text("Automático") }
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.LIGHT,
+                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                            label = { Text("Claro") }
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.DARK,
+                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                            label = { Text("Oscuro") }
+                        )
+                    }
                 }
-                Text(luxText, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Resumen y cuenta", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Pacientes en seguimiento: $patientsCount",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (onOpenContact != null) {
+                        OutlinedButton(
+                            onClick = onOpenContact,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Enviar mensaje de soporte o contacto")
+                        }
+                    }
+                    if (onLogout != null) {
+                        Button(
+                            onClick = onLogout,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cerrar sesión")
+                        }
+                    }
+                }
             }
         }
     }

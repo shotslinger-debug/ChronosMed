@@ -2,6 +2,7 @@ package com.chronosmed.app.features.doctor.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.chronosmed.app.core.hardware.camera.domain.usecase.CaptureMedicationPhotoUseCase
 import com.chronosmed.app.core.hardware.haptics.domain.usecase.TriggerHapticPulseUseCase
 import com.chronosmed.app.core.hardware.lightsensor.domain.usecase.ObserveAmbientLightUseCase
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
@@ -10,6 +11,7 @@ import com.chronosmed.app.core.settings.domain.usecase.UpdateThemePreferenceUseC
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.usecase.CalculateClinicalTrendUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientEvolutionUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLogsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,11 +27,13 @@ class DoctorViewModel @Inject constructor(
     private val observePatients: ObserveDoctorPatientsUseCase,
     private val saveMedicalRecord: SaveMedicalRecordUseCase,
     private val getPatientEvolution: GetPatientEvolutionUseCase,
+    private val getPatientMedicationLogs: GetPatientMedicationLogsUseCase,
     private val calculateTrend: CalculateClinicalTrendUseCase,
     private val observeThemePreference: ObserveThemePreferenceUseCase,
     private val updateThemePreference: UpdateThemePreferenceUseCase,
     private val observeAmbientLight: ObserveAmbientLightUseCase,
-    private val triggerHapticPulse: TriggerHapticPulseUseCase
+    private val triggerHapticPulse: TriggerHapticPulseUseCase,
+    private val captureRecipePhoto: CaptureMedicationPhotoUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DoctorUiState())
@@ -69,10 +73,12 @@ class DoctorViewModel @Inject constructor(
     private fun loadEvolution(patient: PatientRecord) {
         viewModelScope.launch {
             val (current, previous) = getPatientEvolution(patient.id)
+            val logs = getPatientMedicationLogs(patient.id)
             val trend = calculateTrend(current, previous)
             _uiState.update {
                 it.copy(
                     currentMeasurements = current,
+                    medicationLogs = logs,
                     trend = trend
                 )
             }
@@ -110,21 +116,79 @@ class DoctorViewModel @Inject constructor(
     }
 
     fun cancelEdit() {
-        _uiState.update { it.copy(isEditingRecord = false, editingRecord = null, formError = null) }
+        captureRecipePhoto.release()
+        _uiState.update {
+            it.copy(
+                isEditingRecord = false,
+                editingRecord = null,
+                formError = null,
+                isRecipeCameraOpen = false,
+                isCapturingRecipePhoto = false,
+                recipePhotoUri = null
+            )
+        }
+    }
+
+    fun openRecipeCamera() {
+        _uiState.update { it.copy(isRecipeCameraOpen = true, formError = null) }
+    }
+
+    fun closeRecipeCamera() {
+        captureRecipePhoto.release()
+        _uiState.update { it.copy(isRecipeCameraOpen = false, isCapturingRecipePhoto = false) }
+    }
+
+    fun captureRecipePhoto() {
+        if (_uiState.value.isCapturingRecipePhoto) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCapturingRecipePhoto = true, formError = null) }
+            captureRecipePhoto.invoke()
+                .onSuccess { uri ->
+                    captureRecipePhoto.release()
+                    triggerHapticPulse(35L)
+                    _uiState.update {
+                        it.copy(
+                            isCapturingRecipePhoto = false,
+                            isRecipeCameraOpen = false,
+                            recipePhotoUri = uri
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isCapturingRecipePhoto = false,
+                            formError = error.message ?: "No se pudo capturar la receta."
+                        )
+                    }
+                }
+        }
     }
 
     fun saveRecord(record: PatientRecord) {
         viewModelScope.launch {
             val result = saveMedicalRecord(record)
             result.onSuccess {
+                captureRecipePhoto.release()
                 triggerHapticPulse(50L)
                 _uiState.update {
-                    it.copy(isEditingRecord = false, editingRecord = null, formError = null)
+                    it.copy(
+                        isEditingRecord = false,
+                        editingRecord = null,
+                        formError = null,
+                        isRecipeCameraOpen = false,
+                        recipePhotoUri = null
+                    )
                 }
             }.onFailure { err ->
                 _uiState.update { it.copy(formError = err.message ?: "Error al guardar") }
             }
         }
+    }
+
+    override fun onCleared() {
+        captureRecipePhoto.release()
+        super.onCleared()
     }
 
     fun setThemeMode(mode: ThemeMode) {

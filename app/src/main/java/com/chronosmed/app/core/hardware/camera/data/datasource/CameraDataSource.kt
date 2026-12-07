@@ -32,8 +32,11 @@ class CameraDataSource @Inject constructor(
     fun bindToLifecycle(
         lifecycleOwner: LifecycleOwner,
         previewView: PreviewView,
+        onReady: () -> Unit = {},
         onError: (Throwable) -> Unit = {}
     ) {
+        previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
         val providerFuture = ProcessCameraProvider.getInstance(appContext)
         providerFuture.addListener(
             {
@@ -55,6 +58,7 @@ class CameraDataSource @Inject constructor(
                     )
                     cameraProvider = provider
                     imageCapture = capture
+                    onReady()
                 }.onFailure(onError)
             },
             ContextCompat.getMainExecutor(appContext)

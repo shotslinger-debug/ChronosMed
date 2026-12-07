@@ -15,6 +15,10 @@ fun PatientRecordEntity.toDomain(): PatientRecord = PatientRecord(
     medicationPlan = medicationPlan,
     trackGlucose = trackGlucose,
     trackBloodPressure = trackBloodPressure,
+    trackHeartRate = trackHeartRate,
+    trackSpo2 = trackSpo2,
+    trackWeight = trackWeight,
+    nextAppointmentEpochMs = nextAppointmentEpochMs,
     latestValueLabel = latestValueLabel
 )
 
@@ -30,6 +34,10 @@ fun PatientRecord.toEntity(
     medicationPlan = medicationPlan,
     trackGlucose = trackGlucose,
     trackBloodPressure = trackBloodPressure,
+    trackHeartRate = trackHeartRate,
+    trackSpo2 = trackSpo2,
+    trackWeight = trackWeight,
+    nextAppointmentEpochMs = nextAppointmentEpochMs,
     latestValueLabel = latestValueLabel,
     syncStatus = syncStatus.name,
     updatedAtEpochMs = updatedAtEpochMs

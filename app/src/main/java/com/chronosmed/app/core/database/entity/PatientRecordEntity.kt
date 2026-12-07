@@ -13,6 +13,10 @@ data class PatientRecordEntity(
     val medicationPlan: String,
     val trackGlucose: Boolean,
     val trackBloodPressure: Boolean,
+    val trackHeartRate: Boolean = false,
+    val trackSpo2: Boolean = false,
+    val trackWeight: Boolean = false,
+    val nextAppointmentEpochMs: Long? = null,
     val latestValueLabel: String,
     val syncStatus: String = SyncStatus.SYNCED.name,
     val updatedAtEpochMs: Long = System.currentTimeMillis()

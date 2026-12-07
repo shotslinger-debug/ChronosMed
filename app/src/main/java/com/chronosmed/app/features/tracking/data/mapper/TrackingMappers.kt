@@ -31,6 +31,39 @@ fun TrackingMeasurement.toEntity(): TrackingMeasurementEntity = when (reading) {
         recordedAtEpochMs = recordedAtEpochMs,
         syncStatus = syncStatus.name
     )
+    is MeasurementReading.HeartRate -> TrackingMeasurementEntity(
+        id = id,
+        measurementType = MeasurementType.HEART_RATE.name,
+        glucoseMgDl = null,
+        systolicMmHg = null,
+        diastolicMmHg = null,
+        heartRateBpm = reading.bpm,
+        note = note,
+        recordedAtEpochMs = recordedAtEpochMs,
+        syncStatus = syncStatus.name
+    )
+    is MeasurementReading.Spo2 -> TrackingMeasurementEntity(
+        id = id,
+        measurementType = MeasurementType.SPO2.name,
+        glucoseMgDl = null,
+        systolicMmHg = null,
+        diastolicMmHg = null,
+        spo2Percent = reading.percentage,
+        note = note,
+        recordedAtEpochMs = recordedAtEpochMs,
+        syncStatus = syncStatus.name
+    )
+    is MeasurementReading.Weight -> TrackingMeasurementEntity(
+        id = id,
+        measurementType = MeasurementType.WEIGHT.name,
+        glucoseMgDl = null,
+        systolicMmHg = null,
+        diastolicMmHg = null,
+        weightKg = reading.kg,
+        note = note,
+        recordedAtEpochMs = recordedAtEpochMs,
+        syncStatus = syncStatus.name
+    )
 }
 
 fun TrackingMeasurementEntity.toDomain(): TrackingMeasurement {
@@ -39,6 +72,9 @@ fun TrackingMeasurementEntity.toDomain(): TrackingMeasurement {
             systolicMmHg = systolicMmHg ?: 0,
             diastolicMmHg = diastolicMmHg ?: 0
         )
+        MeasurementType.HEART_RATE.name -> MeasurementReading.HeartRate(bpm = heartRateBpm ?: 0)
+        MeasurementType.SPO2.name -> MeasurementReading.Spo2(percentage = spo2Percent ?: 0)
+        MeasurementType.WEIGHT.name -> MeasurementReading.Weight(kg = weightKg ?: 0.0)
         else -> MeasurementReading.Glucose(mgDl = glucoseMgDl ?: 0.0)
     }
     return TrackingMeasurement(
@@ -86,6 +122,9 @@ fun TrackingMeasurementEntity.toUploadRequestDto(): MeasurementUploadRequestDto 
         glucoseMgDl = glucoseMgDl,
         systolicMmHg = systolicMmHg,
         diastolicMmHg = diastolicMmHg,
+        heartRateBpm = heartRateBpm,
+        spo2Percent = spo2Percent,
+        weightKg = weightKg,
         note = note,
         recordedAtEpochMs = recordedAtEpochMs
     )
