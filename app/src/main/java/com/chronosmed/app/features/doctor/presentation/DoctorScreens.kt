@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
+import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.model.TrendDirection
@@ -50,7 +52,11 @@ fun DoctorRootScreen(
     onSaveRecord: (PatientRecord) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onOpenContact: (() -> Unit)? = null,
-    onLogout: (() -> Unit)? = null
+    onLogout: (() -> Unit)? = null,
+    cameraDataSource: CameraDataSource? = null,
+    onOpenRecipeCamera: (() -> Unit)? = null,
+    onCloseRecipeCamera: (() -> Unit)? = null,
+    onCaptureRecipePhoto: (() -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
@@ -113,6 +119,13 @@ fun DoctorRootScreen(
                 RecordEditorForm(
                     initial = state.editingRecord,
                     error = state.formError,
+                    cameraDataSource = cameraDataSource,
+                    isRecipeCameraOpen = state.isRecipeCameraOpen,
+                    isCapturingRecipePhoto = state.isCapturingRecipePhoto,
+                    recipePhotoUri = state.recipePhotoUri,
+                    onOpenRecipeCamera = onOpenRecipeCamera,
+                    onCloseRecipeCamera = onCloseRecipeCamera,
+                    onCaptureRecipePhoto = onCaptureRecipePhoto,
                     onCancel = onCancelEdit,
                     onSave = onSaveRecord
                 )
@@ -201,6 +214,13 @@ private fun PatientsListSection(
 private fun RecordEditorForm(
     initial: PatientRecord,
     error: String?,
+    cameraDataSource: CameraDataSource?,
+    isRecipeCameraOpen: Boolean,
+    isCapturingRecipePhoto: Boolean,
+    recipePhotoUri: String?,
+    onOpenRecipeCamera: (() -> Unit)?,
+    onCloseRecipeCamera: (() -> Unit)?,
+    onCaptureRecipePhoto: (() -> Unit)?,
     onCancel: () -> Unit,
     onSave: (PatientRecord) -> Unit
 ) {
@@ -265,6 +285,36 @@ private fun RecordEditorForm(
                 onClick = { trackBloodPressure = !trackBloodPressure },
                 label = { Text(if (trackBloodPressure) "✓ Presión arterial" else "Presión arterial") }
             )
+        }
+        if (cameraDataSource != null && onOpenRecipeCamera != null && onCloseRecipeCamera != null && onCaptureRecipePhoto != null) {
+            if (isRecipeCameraOpen) {
+                MedicationCameraPreviewSection(
+                    cameraDataSource = cameraDataSource,
+                    isCapturing = isCapturingRecipePhoto,
+                    onCaptureClick = onCaptureRecipePhoto,
+                    onCancelClick = onCloseRecipeCamera
+                )
+            } else {
+                OutlinedButton(
+                    onClick = onOpenRecipeCamera,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (recipePhotoUri == null) {
+                            "Adjuntar foto de receta médica"
+                        } else {
+                            "Receta adjunta · Volver a fotografiar"
+                        }
+                    )
+                }
+            }
+            if (recipePhotoUri != null) {
+                Text(
+                    text = "Receta capturada lista en el expediente.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
         if (error != null) {
             Text(text = error, color = MaterialTheme.colorScheme.error)

@@ -1,5 +1,7 @@
 package com.chronosmed.app.features.doctor.presentation
 
+import com.chronosmed.app.core.hardware.camera.domain.repository.CameraRepository
+import com.chronosmed.app.core.hardware.camera.domain.usecase.CaptureMedicationPhotoUseCase
 import com.chronosmed.app.core.hardware.haptics.domain.repository.HapticRepository
 import com.chronosmed.app.core.hardware.haptics.domain.usecase.TriggerHapticPulseUseCase
 import com.chronosmed.app.core.hardware.lightsensor.domain.repository.LightSensorRepository
@@ -63,7 +65,8 @@ class DoctorViewModelTest {
         observeThemePreference = ObserveThemePreferenceUseCase(themeRepository),
         updateThemePreference = UpdateThemePreferenceUseCase(themeRepository),
         observeAmbientLight = ObserveAmbientLightUseCase(lightSensorRepository),
-        triggerHapticPulse = TriggerHapticPulseUseCase(hapticRepository)
+        triggerHapticPulse = TriggerHapticPulseUseCase(hapticRepository),
+        captureRecipePhoto = CaptureMedicationPhotoUseCase(FakeCameraRepository())
     )
 
     @Test
@@ -172,5 +175,11 @@ class DoctorViewModelTest {
         override suspend fun pulseConfirmation(durationMs: Long) {
             pulseCount++
         }
+    }
+
+    private class FakeCameraRepository : CameraRepository {
+        override suspend fun captureMedicationPhoto(): Result<String> =
+            Result.success("file:///recipe.jpg")
+        override fun releaseCamera() = Unit
     }
 }

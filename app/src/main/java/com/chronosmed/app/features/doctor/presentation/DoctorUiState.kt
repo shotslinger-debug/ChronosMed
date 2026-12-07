@@ -20,6 +20,9 @@ data class DoctorUiState(
     val isEditingRecord: Boolean = false,
     val editingRecord: PatientRecord? = null,
     val formError: String? = null,
+    val isRecipeCameraOpen: Boolean = false,
+    val isCapturingRecipePhoto: Boolean = false,
+    val recipePhotoUri: String? = null,
     val ambientLux: Float? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
