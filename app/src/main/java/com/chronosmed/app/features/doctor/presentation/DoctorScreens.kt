@@ -231,7 +231,19 @@ private fun RecordEditorForm(
     var email by remember(initial.id) { mutableStateOf(initial.patientEmail) }
     var condition by remember(initial.id) { mutableStateOf(initial.condition) }
     var target by remember(initial.id) { mutableStateOf(initial.targetRange) }
-    var plan by remember(initial.id) { mutableStateOf(initial.medicationPlan) }
+    var medItems by remember(initial.id) {
+        mutableStateOf(
+            initial.medicationPlan
+                .split(',', ';', '\n')
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+        )
+    }
+    var medNameInput by remember(initial.id) { mutableStateOf("") }
+    var medStrengthInput by remember(initial.id) { mutableStateOf("") }
+    var medDoseInput by remember(initial.id) { mutableStateOf("") }
+    var medIntervalHours by remember(initial.id) { mutableStateOf("12") }
+    var medNotesInput by remember(initial.id) { mutableStateOf("") }
     var trackGlucose by remember(initial.id) { mutableStateOf(initial.trackGlucose) }
     var trackBloodPressure by remember(initial.id) { mutableStateOf(initial.trackBloodPressure) }
 
@@ -270,13 +282,114 @@ private fun RecordEditorForm(
             label = { Text("Meta clínica") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = plan,
-            onValueChange = { plan = it },
-            label = { Text("Medicación e indicaciones (ej. Metformina cada 12h)") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2
+        Text(
+            text = "Plan de medicación",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
         )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = medNameInput,
+                    onValueChange = { medNameInput = it },
+                    label = { Text("Medicamento (ej. Metformina)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = medStrengthInput,
+                        onValueChange = { medStrengthInput = it },
+                        label = { Text("Gramaje (ej. 850 mg)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = medDoseInput,
+                        onValueChange = { medDoseInput = it },
+                        label = { Text("Dosis (ej. 1 tab)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text("Frecuencia:", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("8", "12", "24").forEach { hours ->
+                        FilterChip(
+                            selected = medIntervalHours == hours,
+                            onClick = { medIntervalHours = hours },
+                            label = { Text("Cada ${hours}h") }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = medIntervalHours,
+                        onValueChange = { value ->
+                            if (value.all { it.isDigit() } && value.length <= 2) {
+                                medIntervalHours = value
+                            }
+                        },
+                        label = { Text("Horas") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = medNotesInput,
+                    onValueChange = { medNotesInput = it },
+                    label = { Text("Indicaciones (ej. Después de comer)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        val nameClean = medNameInput.trim()
+                        if (nameClean.isNotBlank()) {
+                            val parts = buildList {
+                                add(nameClean)
+                                medStrengthInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                                medDoseInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                                val hrs = medIntervalHours.trim().ifBlank { "8" }
+                                add("Cada ${hrs}h")
+                                medNotesInput.trim().takeIf { it.isNotBlank() }?.let { add("($it)") }
+                            }
+                            medItems = medItems + parts.joinToString(" · ")
+                            medNameInput = ""
+                            medStrengthInput = ""
+                            medDoseInput = ""
+                            medNotesInput = ""
+                        }
+                    },
+                    enabled = medNameInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ Agregar medicamento al plan")
+                }
+            }
+        }
+        medItems.forEachIndexed { index, itemText ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = itemText,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        medItems = medItems.filterIndexed { i, _ -> i != index }
+                    }) {
+                        Text("Quitar")
+                    }
+                }
+            }
+        }
         Text(
             text = "Mediciones habilitadas para el paciente",
             style = MaterialTheme.typography.labelLarge,
@@ -337,13 +450,23 @@ private fun RecordEditorForm(
             }
             Button(
                 onClick = {
+                    val pendingDraft = medNameInput.trim().takeIf { it.isNotBlank() }?.let { nameClean ->
+                        buildList {
+                            add(nameClean)
+                            medStrengthInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                            medDoseInput.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+                            add("Cada ${medIntervalHours.trim().ifBlank { "8" }}h")
+                            medNotesInput.trim().takeIf { it.isNotBlank() }?.let { add("($it)") }
+                        }.joinToString(" · ")
+                    }
+                    val finalPlan = (medItems + listOfNotNull(pendingDraft)).joinToString("; ")
                     onSave(
                         initial.copy(
                             patientName = name.trim(),
                             patientEmail = email.trim(),
                             condition = condition.trim(),
                             targetRange = target.trim(),
-                            medicationPlan = plan.trim(),
+                            medicationPlan = finalPlan,
                             trackGlucose = trackGlucose,
                             trackBloodPressure = trackBloodPressure
                         )
