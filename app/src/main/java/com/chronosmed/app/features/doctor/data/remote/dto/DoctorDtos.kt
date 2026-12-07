@@ -16,6 +16,7 @@ data class PatientRecordDto(
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
     val nextAppointmentEpochMs: Long? = null,
+    val recipePhotoData: String? = null,
     val latestValueLabel: String = "Sin mediciones recientes"
 )
 
@@ -32,7 +33,8 @@ data class PatientRecordRequestDto(
     val trackHeartRate: Boolean = false,
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
-    val nextAppointmentEpochMs: Long? = null
+    val nextAppointmentEpochMs: Long? = null,
+    val recipePhotoData: String? = null
 )
 
 @Serializable
@@ -55,8 +57,17 @@ data class DoctorMedicationLogDto(
 )
 
 @Serializable
+data class DoctorRecipeDto(
+    val id: String,
+    val photoData: String,
+    val medicationSummary: String = "",
+    val createdAtEpochMs: Long = 0L
+)
+
+@Serializable
 data class PatientEvolutionResponseDto(
     val current: List<MeasurementEntryDto> = emptyList(),
     val previous: List<MeasurementEntryDto> = emptyList(),
-    val medicationLogs: List<DoctorMedicationLogDto> = emptyList()
+    val medicationLogs: List<DoctorMedicationLogDto> = emptyList(),
+    val recipes: List<DoctorRecipeDto> = emptyList()
 )

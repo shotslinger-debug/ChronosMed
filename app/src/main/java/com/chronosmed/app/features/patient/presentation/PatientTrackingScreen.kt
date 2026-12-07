@@ -675,6 +675,25 @@ private fun PatientPlanSection(
                     } else {
                         Text("Medicación: ${plan.medicationPlan}")
                     }
+                    val recipePhoto = plan.recipePhotoData?.takeIf { it.isNotBlank() }
+                    if (recipePhoto != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Receta médica vigente (respaldo)",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Toca la imagen para verla en pantalla completa.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        CapturedPhotoPreview(
+                            photoUri = recipePhoto,
+                            contentDescription = "Receta médica vigente",
+                            allowFullscreenOnClick = true
+                        )
+                    }
                 }
             }
         }

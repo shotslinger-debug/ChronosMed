@@ -4,6 +4,7 @@ import android.content.Context
 import com.chronosmed.app.core.database.dao.DoctorDao
 import com.chronosmed.app.core.database.entity.MeasurementEntity
 import com.chronosmed.app.core.database.entity.PatientRecordEntity
+import com.chronosmed.app.core.database.entity.RecipeHistoryEntity
 import com.chronosmed.app.core.database.entity.SyncStatus
 import com.chronosmed.app.core.network.util.safeApiCall
 import com.chronosmed.app.core.sync.PendingSyncWorker
@@ -12,6 +13,7 @@ import com.chronosmed.app.features.doctor.data.mapper.toEntity
 import com.chronosmed.app.features.doctor.data.mapper.toRequestDto
 import com.chronosmed.app.features.doctor.data.remote.api.DoctorApiService
 import com.chronosmed.app.features.doctor.domain.model.DoctorMedicationLog
+import com.chronosmed.app.features.doctor.domain.model.DoctorRecipeEntry
 import com.chronosmed.app.features.doctor.domain.model.MeasurementEntry
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.repository.DoctorRepository
@@ -50,6 +52,22 @@ class RoomDoctorRepositoryImpl @Inject constructor(
         val pendingEntity = record.toEntity(syncStatus = SyncStatus.PENDING_UPLOAD)
         doctorDao.upsertPatient(pendingEntity)
 
+        val photoData = record.recipePhotoData?.takeIf { it.isNotBlank() }
+        if (photoData != null) {
+            val existingLatest = doctorDao.getRecipeHistoryForPatient(record.id).firstOrNull()?.photoData
+            if (existingLatest != photoData) {
+                doctorDao.upsertRecipeHistory(
+                    RecipeHistoryEntity(
+                        id = "rx_${record.id}_${System.currentTimeMillis()}",
+                        patientId = record.id,
+                        photoData = photoData,
+                        medicationSummary = record.medicationPlan,
+                        createdAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+
         val request = pendingEntity.toRequestDto()
         val remoteSaved = safeApiCall(json) {
             doctorApiService.updatePatientRecord(record.id, request)
@@ -79,6 +97,18 @@ class RoomDoctorRepositoryImpl @Inject constructor(
     override suspend fun getPatientMedicationLogs(patientId: String): List<DoctorMedicationLog> =
         cachedMedicationLogs[patientId].orEmpty()
 
+    override suspend fun getPatientRecipeHistory(patientId: String): List<DoctorRecipeEntry> {
+        ensureSeeded()
+        return doctorDao.getRecipeHistoryForPatient(patientId).map { entity ->
+            DoctorRecipeEntry(
+                id = entity.id,
+                photoData = entity.photoData,
+                medicationSummary = entity.medicationSummary,
+                createdAtEpochMs = entity.createdAtEpochMs
+            )
+        }
+    }
+
     private suspend fun refreshPatientsFromRemote() {
         safeApiCall(json) { doctorApiService.getPatientRecords() }
             .onSuccess { remoteList ->
@@ -92,6 +122,19 @@ class RoomDoctorRepositoryImpl @Inject constructor(
         safeApiCall(json) { doctorApiService.getPatientEvolution(patientId) }
             .onSuccess { response ->
                 cachedMedicationLogs[patientId] = response.medicationLogs.map { it.toDomain() }
+                if (response.recipes.isNotEmpty()) {
+                    doctorDao.upsertRecipeHistoryList(
+                        response.recipes.map { dto ->
+                            RecipeHistoryEntity(
+                                id = dto.id,
+                                patientId = patientId,
+                                photoData = dto.photoData,
+                                medicationSummary = dto.medicationSummary,
+                                createdAtEpochMs = dto.createdAtEpochMs
+                            )
+                        }
+                    )
+                }
                 val baseTime = System.currentTimeMillis()
                 val mappedCurrent = response.current.mapIndexed { idx, dto ->
                     dto.toEntity(

@@ -3,6 +3,7 @@ package com.chronosmed.app.features.doctor.presentation
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.doctor.domain.model.ClinicalTrend
 import com.chronosmed.app.features.doctor.domain.model.DoctorMedicationLog
+import com.chronosmed.app.features.doctor.domain.model.DoctorRecipeEntry
 import com.chronosmed.app.features.doctor.domain.model.MeasurementEntry
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 
@@ -18,6 +19,7 @@ data class DoctorUiState(
     val selectedPatient: PatientRecord? = null,
     val currentMeasurements: List<MeasurementEntry> = emptyList(),
     val medicationLogs: List<DoctorMedicationLog> = emptyList(),
+    val recipeHistory: List<DoctorRecipeEntry> = emptyList(),
     val trend: ClinicalTrend? = null,
     val isEditingRecord: Boolean = false,
     val editingRecord: PatientRecord? = null,

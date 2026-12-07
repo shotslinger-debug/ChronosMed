@@ -13,7 +13,15 @@ data class PatientRecord(
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
     val nextAppointmentEpochMs: Long? = null,
+    val recipePhotoData: String? = null,
     val latestValueLabel: String
+)
+
+data class DoctorRecipeEntry(
+    val id: String,
+    val photoData: String,
+    val medicationSummary: String,
+    val createdAtEpochMs: Long
 )
 
 data class DoctorMedicationLog(

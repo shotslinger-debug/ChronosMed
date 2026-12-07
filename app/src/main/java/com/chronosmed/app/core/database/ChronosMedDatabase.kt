@@ -9,6 +9,7 @@ import com.chronosmed.app.core.database.entity.MeasurementEntity
 import com.chronosmed.app.core.database.entity.MedicationLogEntity
 import com.chronosmed.app.core.database.entity.PatientPlanEntity
 import com.chronosmed.app.core.database.entity.PatientRecordEntity
+import com.chronosmed.app.core.database.entity.RecipeHistoryEntity
 import com.chronosmed.app.core.database.entity.TrackingMeasurementEntity
 
 @Database(
@@ -17,9 +18,10 @@ import com.chronosmed.app.core.database.entity.TrackingMeasurementEntity
         MeasurementEntity::class,
         PatientPlanEntity::class,
         TrackingMeasurementEntity::class,
-        MedicationLogEntity::class
+        MedicationLogEntity::class,
+        RecipeHistoryEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ChronosMedDatabase : RoomDatabase() {

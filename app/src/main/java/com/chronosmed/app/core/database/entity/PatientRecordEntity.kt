@@ -17,6 +17,7 @@ data class PatientRecordEntity(
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
     val nextAppointmentEpochMs: Long? = null,
+    val recipePhotoData: String? = null,
     val latestValueLabel: String,
     val syncStatus: String = SyncStatus.SYNCED.name,
     val updatedAtEpochMs: Long = System.currentTimeMillis()

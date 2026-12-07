@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import com.chronosmed.app.core.database.entity.MeasurementEntity
 import com.chronosmed.app.core.database.entity.PatientRecordEntity
+import com.chronosmed.app.core.database.entity.RecipeHistoryEntity
 import com.chronosmed.app.core.database.entity.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -57,4 +58,13 @@ interface DoctorDao {
         measurementId: String,
         status: String = SyncStatus.SYNCED.name
     )
+
+    @Query("SELECT * FROM recipe_history WHERE patientId = :patientId ORDER BY createdAtEpochMs DESC")
+    suspend fun getRecipeHistoryForPatient(patientId: String): List<RecipeHistoryEntity>
+
+    @Upsert
+    suspend fun upsertRecipeHistory(entry: RecipeHistoryEntity)
+
+    @Upsert
+    suspend fun upsertRecipeHistoryList(entries: List<RecipeHistoryEntity>)
 }

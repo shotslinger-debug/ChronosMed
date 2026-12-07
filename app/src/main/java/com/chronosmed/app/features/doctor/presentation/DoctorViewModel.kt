@@ -3,6 +3,7 @@ package com.chronosmed.app.features.doctor.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chronosmed.app.core.hardware.camera.domain.usecase.CaptureMedicationPhotoUseCase
+import com.chronosmed.app.core.hardware.camera.presentation.encodePhotoUriToDataUrl
 import com.chronosmed.app.core.hardware.haptics.domain.usecase.TriggerHapticPulseUseCase
 import com.chronosmed.app.core.hardware.lightsensor.domain.usecase.ObserveAmbientLightUseCase
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
@@ -12,14 +13,17 @@ import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.usecase.CalculateClinicalTrendUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientEvolutionUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLogsUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.GetPatientRecipeHistoryUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,6 +32,7 @@ class DoctorViewModel @Inject constructor(
     private val saveMedicalRecord: SaveMedicalRecordUseCase,
     private val getPatientEvolution: GetPatientEvolutionUseCase,
     private val getPatientMedicationLogs: GetPatientMedicationLogsUseCase,
+    private val getPatientRecipeHistory: GetPatientRecipeHistoryUseCase,
     private val calculateTrend: CalculateClinicalTrendUseCase,
     private val observeThemePreference: ObserveThemePreferenceUseCase,
     private val updateThemePreference: UpdateThemePreferenceUseCase,
@@ -74,11 +79,13 @@ class DoctorViewModel @Inject constructor(
         viewModelScope.launch {
             val (current, previous) = getPatientEvolution(patient.id)
             val logs = getPatientMedicationLogs(patient.id)
+            val recipes = getPatientRecipeHistory(patient.id)
             val trend = calculateTrend(current, previous)
             _uiState.update {
                 it.copy(
                     currentMeasurements = current,
                     medicationLogs = logs,
+                    recipeHistory = recipes,
                     trend = trend
                 )
             }
@@ -167,10 +174,20 @@ class DoctorViewModel @Inject constructor(
 
     fun saveRecord(record: PatientRecord) {
         viewModelScope.launch {
-            val result = saveMedicalRecord(record)
+            val capturedUri = _uiState.value.recipePhotoUri
+            val finalRecipeData = if (!capturedUri.isNullOrBlank()) {
+                withContext(Dispatchers.IO) {
+                    encodePhotoUriToDataUrl(capturedUri) ?: capturedUri
+                }
+            } else {
+                record.recipePhotoData
+            }
+            val recordToSave = record.copy(recipePhotoData = finalRecipeData)
+            val result = saveMedicalRecord(recordToSave)
             result.onSuccess {
                 captureRecipePhoto.release()
                 triggerHapticPulse(50L)
+                val shouldReload = _uiState.value.selectedPatient?.id == recordToSave.id
                 _uiState.update {
                     it.copy(
                         isEditingRecord = false,
@@ -179,6 +196,9 @@ class DoctorViewModel @Inject constructor(
                         isRecipeCameraOpen = false,
                         recipePhotoUri = null
                     )
+                }
+                if (shouldReload) {
+                    loadEvolution(recordToSave)
                 }
             }.onFailure { err ->
                 _uiState.update { it.copy(formError = err.message ?: "Error al guardar") }

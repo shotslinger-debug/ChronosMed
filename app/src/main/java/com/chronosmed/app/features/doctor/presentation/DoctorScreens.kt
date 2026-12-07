@@ -859,6 +859,64 @@ private fun PatientRecordDetailSection(
                 }
             }
         }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Historial de recetas médicas (${state.recipeHistory.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (state.recipeHistory.isEmpty()) {
+                        Text(
+                            text = "Aún no se han adjuntado recetas para este paciente.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Ordenadas de la más reciente a la más antigua. Toca una receta para ampliarla.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        state.recipeHistory.forEachIndexed { index, recipe ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val badge = if (index == 0) " · Más reciente (vigente)" else ""
+                                Text(
+                                    text = "${formatDoctorDateTime(recipe.createdAtEpochMs)}$badge",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (index == 0) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (recipe.medicationSummary.isNotBlank()) {
+                                    Text(
+                                        text = recipe.medicationSummary,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                CapturedPhotoPreview(
+                                    photoUri = recipe.photoData,
+                                    contentDescription = "Receta del ${formatDoctorDateTime(recipe.createdAtEpochMs)}",
+                                    allowFullscreenOnClick = true
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         items(state.currentMeasurements, key = { it.id }) { m ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(

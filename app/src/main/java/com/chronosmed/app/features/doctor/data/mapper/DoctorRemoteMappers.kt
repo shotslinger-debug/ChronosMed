@@ -24,6 +24,7 @@ fun PatientRecordDto.toEntity(
     trackSpo2 = trackSpo2,
     trackWeight = trackWeight,
     nextAppointmentEpochMs = nextAppointmentEpochMs,
+    recipePhotoData = recipePhotoData,
     latestValueLabel = latestValueLabel,
     syncStatus = SyncStatus.SYNCED.name,
     updatedAtEpochMs = updatedAtEpochMs
@@ -41,7 +42,8 @@ fun PatientRecordEntity.toRequestDto(): PatientRecordRequestDto = PatientRecordR
     trackHeartRate = trackHeartRate,
     trackSpo2 = trackSpo2,
     trackWeight = trackWeight,
-    nextAppointmentEpochMs = nextAppointmentEpochMs
+    nextAppointmentEpochMs = nextAppointmentEpochMs,
+    recipePhotoData = recipePhotoData
 )
 
 fun DoctorMedicationLogDto.toDomain(): DoctorMedicationLog = DoctorMedicationLog(
