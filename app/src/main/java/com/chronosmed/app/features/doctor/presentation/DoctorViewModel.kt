@@ -16,6 +16,7 @@ import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLog
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientRecipeHistoryUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.ShareMedicalRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,8 @@ class DoctorViewModel @Inject constructor(
     private val updateThemePreference: UpdateThemePreferenceUseCase,
     private val observeAmbientLight: ObserveAmbientLightUseCase,
     private val triggerHapticPulse: TriggerHapticPulseUseCase,
-    private val captureRecipePhoto: CaptureMedicationPhotoUseCase
+    private val captureRecipePhoto: CaptureMedicationPhotoUseCase,
+    private val shareMedicalRecord: ShareMedicalRecordUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DoctorUiState())
@@ -215,6 +217,63 @@ class DoctorViewModel @Inject constructor(
         viewModelScope.launch {
             updateThemePreference(mode)
             triggerHapticPulse(30L)
+        }
+    }
+
+    fun openShareDialog(patient: PatientRecord) {
+        _uiState.update {
+            it.copy(
+                shareTargetPatient = patient,
+                shareDoctorEmailInput = "",
+                isSharingRecord = false,
+                shareErrorMessage = null,
+                shareFeedbackMessage = null
+            )
+        }
+    }
+
+    fun dismissShareDialog() {
+        _uiState.update {
+            it.copy(
+                shareTargetPatient = null,
+                shareDoctorEmailInput = "",
+                isSharingRecord = false,
+                shareErrorMessage = null
+            )
+        }
+    }
+
+    fun updateShareDoctorEmail(email: String) {
+        _uiState.update { it.copy(shareDoctorEmailInput = email, shareErrorMessage = null) }
+    }
+
+    fun submitShareRecord() {
+        val patient = _uiState.value.shareTargetPatient ?: return
+        val email = _uiState.value.shareDoctorEmailInput
+        if (_uiState.value.isSharingRecord) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSharingRecord = true, shareErrorMessage = null) }
+            shareMedicalRecord(patient.id, email)
+                .onSuccess { msg ->
+                    triggerHapticPulse(40L)
+                    _uiState.update {
+                        it.copy(
+                            isSharingRecord = false,
+                            shareTargetPatient = null,
+                            shareDoctorEmailInput = "",
+                            shareFeedbackMessage = msg,
+                            shareErrorMessage = null
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSharingRecord = false,
+                            shareErrorMessage = err.message ?: "No se pudo enviar la solicitud."
+                        )
+                    }
+                }
         }
     }
 }

@@ -67,4 +67,18 @@ interface DoctorDao {
 
     @Upsert
     suspend fun upsertRecipeHistoryList(entries: List<RecipeHistoryEntity>)
+
+    @Query("DELETE FROM patient_records WHERE syncStatus = :status")
+    suspend fun deletePatientsBySyncStatus(
+        status: String = SyncStatus.SYNCED.name
+    )
+
+    @Query("DELETE FROM patient_records")
+    suspend fun clearAllPatients()
+
+    @Query("DELETE FROM measurements")
+    suspend fun clearAllMeasurements()
+
+    @Query("DELETE FROM recipe_history")
+    suspend fun clearAllRecipes()
 }

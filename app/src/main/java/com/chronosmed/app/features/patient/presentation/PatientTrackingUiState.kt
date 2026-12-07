@@ -2,6 +2,7 @@ package com.chronosmed.app.features.patient.presentation
 
 import androidx.compose.runtime.Immutable
 import com.chronosmed.app.features.patient.domain.model.PatientPlan
+import com.chronosmed.app.features.patient.domain.model.ShareRequest
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
 import com.chronosmed.app.features.tracking.domain.model.MedicationLog
 import com.chronosmed.app.features.tracking.domain.model.TrackingMeasurement
@@ -40,5 +41,8 @@ data class PatientTrackingUiState(
     val medicationNote: String = "",
     val isSaving: Boolean = false,
     val formError: String? = null,
-    val confirmationMessage: String? = null
+    val confirmationMessage: String? = null,
+    val shareRequests: List<ShareRequest> = emptyList(),
+    val isRespondingShare: Boolean = false,
+    val shareFeedbackMessage: String? = null
 )

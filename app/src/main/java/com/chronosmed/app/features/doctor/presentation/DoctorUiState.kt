@@ -27,6 +27,11 @@ data class DoctorUiState(
     val isRecipeCameraOpen: Boolean = false,
     val isCapturingRecipePhoto: Boolean = false,
     val recipePhotoUri: String? = null,
+    val shareTargetPatient: PatientRecord? = null,
+    val shareDoctorEmailInput: String = "",
+    val isSharingRecord: Boolean = false,
+    val shareFeedbackMessage: String? = null,
+    val shareErrorMessage: String? = null,
     val ambientLux: Float? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 )

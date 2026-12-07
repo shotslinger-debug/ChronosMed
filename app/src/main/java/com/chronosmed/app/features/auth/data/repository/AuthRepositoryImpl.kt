@@ -1,5 +1,8 @@
 package com.chronosmed.app.features.auth.data.repository
 
+import com.chronosmed.app.core.database.dao.DoctorDao
+import com.chronosmed.app.core.database.dao.PatientPlanDao
+import com.chronosmed.app.core.database.dao.TrackingDao
 import com.chronosmed.app.core.network.util.safeApiCall
 import com.chronosmed.app.core.session.domain.model.UserRole
 import com.chronosmed.app.core.session.domain.model.UserSession
@@ -19,6 +22,9 @@ import kotlinx.serialization.json.Json
 class AuthRepositoryImpl @Inject constructor(
     private val authApiService: AuthApiService,
     private val sessionManager: SessionManager,
+    private val doctorDao: DoctorDao,
+    private val patientPlanDao: PatientPlanDao,
+    private val trackingDao: TrackingDao,
     private val json: Json
 ) : AuthRepository {
 
@@ -29,6 +35,7 @@ class AuthRepositoryImpl @Inject constructor(
             authApiService.login(LoginRequestDto(email = email, password = password))
         }.mapCatching { dto ->
             val session = dto.toDomainSession()
+            clearLocalClinicalCache()
             sessionManager.saveSession(session)
             session
         }
@@ -51,6 +58,7 @@ class AuthRepositoryImpl @Inject constructor(
             )
         }.mapCatching { dto ->
             val session = dto.toDomainSession()
+            clearLocalClinicalCache()
             sessionManager.saveSession(session)
             session
         }
@@ -64,8 +72,20 @@ class AuthRepositoryImpl @Inject constructor(
                 }
             }
         }
+        clearLocalClinicalCache()
         sessionManager.clearSession()
         return Result.success(Unit)
+    }
+
+    private suspend fun clearLocalClinicalCache() {
+        runCatching {
+            doctorDao.clearAllPatients()
+            doctorDao.clearAllMeasurements()
+            doctorDao.clearAllRecipes()
+            patientPlanDao.clearPatientPlan()
+            trackingDao.clearMeasurements()
+            trackingDao.clearMedicationLogs()
+        }
     }
 
     override suspend fun registerDeviceToken(fcmToken: String): Result<Unit> {

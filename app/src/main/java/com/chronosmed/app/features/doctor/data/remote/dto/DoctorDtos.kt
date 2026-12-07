@@ -71,3 +71,16 @@ data class PatientEvolutionResponseDto(
     val medicationLogs: List<DoctorMedicationLogDto> = emptyList(),
     val recipes: List<DoctorRecipeDto> = emptyList()
 )
+
+@Serializable
+data class ShareRecordRequestDto(
+    val targetDoctorEmail: String
+)
+
+@Serializable
+data class ShareRecordResponseDto(
+    val ok: Boolean = true,
+    val id: String = "",
+    val status: String = "PENDING",
+    val message: String = ""
+)

@@ -127,5 +127,9 @@ class OfflineFirstPatientPlanRepositoryTest {
         override suspend fun upsertPatientPlan(plan: PatientPlanEntity) {
             flow.value = plan
         }
+
+        override suspend fun clearPatientPlan() {
+            flow.value = null
+        }
     }
 }

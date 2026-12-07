@@ -138,5 +138,13 @@ class PendingSyncProcessorTest {
         override suspend fun updateMedicationLogSyncStatus(id: String, status: String) {
             logsById[id]?.let { logsById[id] = it.copy(syncStatus = status) }
         }
+
+        override suspend fun clearMeasurements() {
+            measurementsById.clear()
+        }
+
+        override suspend fun clearMedicationLogs() {
+            logsById.clear()
+        }
     }
 }

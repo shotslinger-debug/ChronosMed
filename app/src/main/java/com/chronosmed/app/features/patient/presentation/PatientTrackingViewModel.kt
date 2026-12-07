@@ -126,18 +126,56 @@ class PatientTrackingViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingPlan = it.plan == null, planError = null) }
             val result = observePatientPlanUseCase.refresh()
+            val shareResult = observePatientPlanUseCase.getPendingShareRequests()
             if (result.isFailure) {
                 val errorMessage = result.exceptionOrNull()?.message
                     ?: "No se pudo actualizar el plan médico."
                 _uiState.update { state ->
                     state.copy(
                         isLoadingPlan = false,
-                        planError = if (state.plan == null) errorMessage else null
+                        planError = if (state.plan == null) errorMessage else null,
+                        shareRequests = shareResult.getOrDefault(state.shareRequests)
                     )
                 }
             } else {
-                _uiState.update { it.copy(isLoadingPlan = false, planError = null) }
+                _uiState.update { state ->
+                    state.copy(
+                        isLoadingPlan = false,
+                        planError = null,
+                        shareRequests = shareResult.getOrDefault(state.shareRequests)
+                    )
+                }
             }
+        }
+    }
+
+    fun respondToShareRequest(shareId: String, accept: Boolean) {
+        if (_uiState.value.isRespondingShare) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRespondingShare = true, shareFeedbackMessage = null) }
+            observePatientPlanUseCase.respondToShareRequest(shareId, accept)
+                .onSuccess {
+                    triggerHapticPulseUseCase()
+                    _uiState.update { state ->
+                        state.copy(
+                            isRespondingShare = false,
+                            shareRequests = state.shareRequests.filterNot { it.id == shareId },
+                            shareFeedbackMessage = if (accept) {
+                                "Permiso concedido: el médico ya puede consultar tu expediente."
+                            } else {
+                                "Solicitud rechazada. Tu expediente permanece privado."
+                            }
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isRespondingShare = false,
+                            shareFeedbackMessage = error.message ?: "No se pudo responder la solicitud."
+                        )
+                    }
+                }
         }
     }
 

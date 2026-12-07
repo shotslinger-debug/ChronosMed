@@ -117,7 +117,11 @@ fun AppNavHost(
                 cameraDataSource = cameraDataSource,
                 onOpenRecipeCamera = doctorViewModel::openRecipeCamera,
                 onCloseRecipeCamera = doctorViewModel::closeRecipeCamera,
-                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto
+                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto,
+                onOpenShareDialog = doctorViewModel::openShareDialog,
+                onDismissShareDialog = doctorViewModel::dismissShareDialog,
+                onShareDoctorEmailChange = doctorViewModel::updateShareDoctorEmail,
+                onSubmitShareRecord = doctorViewModel::submitShareRecord
             )
         }
 
@@ -163,7 +167,11 @@ fun AppNavHost(
                 cameraDataSource = cameraDataSource,
                 onOpenRecipeCamera = doctorViewModel::openRecipeCamera,
                 onCloseRecipeCamera = doctorViewModel::closeRecipeCamera,
-                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto
+                onCaptureRecipePhoto = doctorViewModel::captureRecipePhoto,
+                onOpenShareDialog = doctorViewModel::openShareDialog,
+                onDismissShareDialog = doctorViewModel::dismissShareDialog,
+                onShareDoctorEmailChange = doctorViewModel::updateShareDoctorEmail,
+                onSubmitShareRecord = doctorViewModel::submitShareRecord
             )
         }
 

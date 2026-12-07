@@ -23,3 +23,26 @@ data class PatientRecordResponseDto(
     val doctorPhone: String = "",
     val doctorEmail: String = ""
 )
+
+@Serializable
+data class ShareRequestDto(
+    val id: String,
+    val patientRecordId: String,
+    val ownerDoctorName: String,
+    val targetDoctorName: String,
+    val targetDoctorEmail: String,
+    val status: String = "PENDING",
+    val createdAtEpochMs: Long = 0L
+)
+
+@Serializable
+data class RespondShareRequestDto(
+    val accept: Boolean
+)
+
+@Serializable
+data class RespondShareResponseDto(
+    val ok: Boolean = true,
+    val id: String = "",
+    val status: String = ""
+)

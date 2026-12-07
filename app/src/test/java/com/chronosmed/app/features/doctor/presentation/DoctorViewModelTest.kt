@@ -20,6 +20,7 @@ import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLog
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientRecipeHistoryUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.ShareMedicalRecordUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -70,7 +71,8 @@ class DoctorViewModelTest {
         updateThemePreference = UpdateThemePreferenceUseCase(themeRepository),
         observeAmbientLight = ObserveAmbientLightUseCase(lightSensorRepository),
         triggerHapticPulse = TriggerHapticPulseUseCase(hapticRepository),
-        captureRecipePhoto = CaptureMedicationPhotoUseCase(FakeCameraRepository())
+        captureRecipePhoto = CaptureMedicationPhotoUseCase(FakeCameraRepository()),
+        shareMedicalRecord = ShareMedicalRecordUseCase(doctorRepository)
     )
 
     @Test

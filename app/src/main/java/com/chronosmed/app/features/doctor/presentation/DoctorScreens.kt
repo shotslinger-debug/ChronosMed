@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -74,7 +75,11 @@ fun DoctorRootScreen(
     cameraDataSource: CameraDataSource? = null,
     onOpenRecipeCamera: (() -> Unit)? = null,
     onCloseRecipeCamera: (() -> Unit)? = null,
-    onCaptureRecipePhoto: (() -> Unit)? = null
+    onCaptureRecipePhoto: (() -> Unit)? = null,
+    onOpenShareDialog: ((PatientRecord) -> Unit)? = null,
+    onDismissShareDialog: (() -> Unit)? = null,
+    onShareDoctorEmailChange: ((String) -> Unit)? = null,
+    onSubmitShareRecord: (() -> Unit)? = null
 ) {
     BackHandler(enabled = state.isEditingRecord || state.activeTab != DoctorTab.PATIENTS) {
         if (state.isEditingRecord) {
@@ -159,9 +164,11 @@ fun DoctorRootScreen(
                 when (state.activeTab) {
                     DoctorTab.PATIENTS -> PatientsListSection(
                         patients = state.patients,
+                        shareFeedbackMessage = state.shareFeedbackMessage,
                         onNewRecord = onStartNewRecord,
                         onEdit = onStartEditRecord,
-                        onOpenEvolution = onOpenEvolution
+                        onOpenEvolution = onOpenEvolution,
+                        onShare = onOpenShareDialog
                     )
                     DoctorTab.EVOLUTION -> PatientRecordDetailSection(
                         state = state,
@@ -181,14 +188,59 @@ fun DoctorRootScreen(
             }
         }
     }
+
+    val sharePatient = state.shareTargetPatient
+    if (sharePatient != null && onDismissShareDialog != null && onShareDoctorEmailChange != null && onSubmitShareRecord != null) {
+        AlertDialog(
+            onDismissRequest = onDismissShareDialog,
+            title = { Text("Compartir expediente") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Ingresa el correo del médico con quien deseas compartir el expediente de ${sharePatient.patientName}. El acceso se activará solo cuando el paciente lo acepte.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = state.shareDoctorEmailInput,
+                        onValueChange = onShareDoctorEmailChange,
+                        label = { Text("Correo del otro médico") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    state.shareErrorMessage?.let { err ->
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = onSubmitShareRecord,
+                    enabled = !state.isSharingRecord
+                ) {
+                    Text(if (state.isSharingRecord) "Enviando..." else "Enviar solicitud")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissShareDialog) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun PatientsListSection(
     patients: List<PatientRecord>,
+    shareFeedbackMessage: String?,
     onNewRecord: () -> Unit,
     onEdit: (PatientRecord) -> Unit,
-    onOpenEvolution: (PatientRecord) -> Unit
+    onOpenEvolution: (PatientRecord) -> Unit,
+    onShare: ((PatientRecord) -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Button(
@@ -197,42 +249,78 @@ private fun PatientsListSection(
         ) {
             Text("+ Nuevo Expediente Enlazado")
         }
+        shareFeedbackMessage?.let { msg ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Text(
+                    text = msg,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(patients, key = { it.id }) { patient ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = patient.patientName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = patient.condition,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = "${patient.latestValueLabel} · Meta: ${patient.targetRange}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { onEdit(patient) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Editar Control")
+        if (patients.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Text(
+                    text = "Aún no tienes pacientes registrados. Crea un expediente nuevo o espera a que un paciente apruebe compartir el suyo contigo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(patients, key = { it.id }) { patient ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = patient.patientName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = patient.condition,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = "${patient.latestValueLabel} · Meta: ${patient.targetRange}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onEdit(patient) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Editar Control")
+                                }
+                                Button(
+                                    onClick = { onOpenEvolution(patient) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Ver Expediente")
+                                }
                             }
-                            Button(
-                                onClick = { onOpenEvolution(patient) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Ver Expediente")
+                            if (onShare != null) {
+                                TextButton(
+                                    onClick = { onShare(patient) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Compartir expediente con otro médico")
+                                }
                             }
                         }
                     }

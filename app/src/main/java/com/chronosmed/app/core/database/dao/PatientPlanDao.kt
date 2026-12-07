@@ -17,4 +17,7 @@ interface PatientPlanDao {
 
     @Upsert
     suspend fun upsertPatientPlan(plan: PatientPlanEntity)
+
+    @Query("DELETE FROM patient_plan")
+    suspend fun clearPatientPlan()
 }

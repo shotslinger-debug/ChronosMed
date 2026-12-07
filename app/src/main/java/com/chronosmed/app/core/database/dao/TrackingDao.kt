@@ -50,4 +50,10 @@ interface TrackingDao {
         id: String,
         status: String = SyncStatus.SYNCED.name
     )
+
+    @Query("DELETE FROM tracking_measurements")
+    suspend fun clearMeasurements()
+
+    @Query("DELETE FROM medication_logs")
+    suspend fun clearMedicationLogs()
 }

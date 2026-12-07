@@ -3,6 +3,8 @@ package com.chronosmed.app.features.doctor.data.remote.api
 import com.chronosmed.app.features.doctor.data.remote.dto.PatientEvolutionResponseDto
 import com.chronosmed.app.features.doctor.data.remote.dto.PatientRecordDto
 import com.chronosmed.app.features.doctor.data.remote.dto.PatientRecordRequestDto
+import com.chronosmed.app.features.doctor.data.remote.dto.ShareRecordRequestDto
+import com.chronosmed.app.features.doctor.data.remote.dto.ShareRecordResponseDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -30,4 +32,10 @@ interface DoctorApiService {
     suspend fun getPatientEvolution(
         @Path("id") patientId: String
     ): Response<PatientEvolutionResponseDto>
+
+    @POST("api/patients/records/{id}/share")
+    suspend fun sharePatientRecord(
+        @Path("id") patientId: String,
+        @Body request: ShareRecordRequestDto
+    ): Response<ShareRecordResponseDto>
 }

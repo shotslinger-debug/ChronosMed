@@ -56,6 +56,7 @@ import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.patient.domain.model.PatientPlan
+import com.chronosmed.app.features.patient.domain.model.ShareRequest
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
 import com.chronosmed.app.features.tracking.domain.model.MedicationLog
@@ -124,6 +125,7 @@ fun PatientTrackingRootScreen(
         onWeightInputChange = viewModel::updateWeightInput,
         onMeasurementNoteChange = viewModel::updateMeasurementNote,
         onSaveMeasurement = viewModel::saveMeasurement,
+        onRespondShareRequest = viewModel::respondToShareRequest,
         onOpenContact = onOpenContact,
         onLogout = onLogout
     )
@@ -157,6 +159,7 @@ fun PatientTrackingScreen(
     onWeightInputChange: (String) -> Unit,
     onMeasurementNoteChange: (String) -> Unit,
     onSaveMeasurement: () -> Unit,
+    onRespondShareRequest: (String, Boolean) -> Unit = { _, _ -> },
     onOpenContact: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
@@ -210,6 +213,21 @@ fun PatientTrackingScreen(
         ) {
             when (selectedTab) {
                 PatientTab.HOME -> {
+                    state.shareFeedbackMessage?.let { msg ->
+                        item {
+                            FeedbackBanner(message = msg, isError = false)
+                        }
+                    }
+                    if (state.shareRequests.isNotEmpty()) {
+                        items(state.shareRequests, key = { "share_${it.id}" }) { req ->
+                            ShareConsentCard(
+                                request = req,
+                                isBusy = state.isRespondingShare,
+                                onAccept = { onRespondShareRequest(req.id, true) },
+                                onReject = { onRespondShareRequest(req.id, false) }
+                            )
+                        }
+                    }
                     item {
                         PatientPlanSection(
                             isLoading = state.isLoadingPlan,
@@ -324,6 +342,57 @@ fun PatientTrackingScreen(
                             onLogout = onLogout
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareConsentCard(
+    request: ShareRequest,
+    isBusy: Boolean,
+    onAccept: () -> Unit,
+    onReject: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Solicitud para compartir expediente",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text = "${request.ownerDoctorName} solicita tu autorización para compartir tu expediente clínico con ${request.targetDoctorName} (${request.targetDoctorEmail}).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onReject,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Rechazar")
+                }
+                Button(
+                    onClick = onAccept,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Aceptar")
                 }
             }
         }
