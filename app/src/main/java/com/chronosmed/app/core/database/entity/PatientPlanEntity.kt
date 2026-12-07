@@ -21,6 +21,7 @@ data class PatientPlanEntity(
     val nextAppointmentEpochMs: Long? = null,
     val recipePhotoData: String? = null,
     val doctorName: String,
+    val doctorSpecialty: String = "Medicina General",
     val doctorPhone: String,
     val doctorEmail: String,
     val updatedAtEpochMs: Long = System.currentTimeMillis()

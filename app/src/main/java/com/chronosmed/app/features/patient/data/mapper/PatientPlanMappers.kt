@@ -23,6 +23,7 @@ fun PatientRecordResponseDto.toEntity(
     nextAppointmentEpochMs = nextAppointmentEpochMs,
     recipePhotoData = recipePhotoData,
     doctorName = doctorName,
+    doctorSpecialty = doctorSpecialty,
     doctorPhone = doctorPhone,
     doctorEmail = doctorEmail,
     updatedAtEpochMs = updatedAtEpochMs
@@ -45,6 +46,7 @@ fun PatientPlanEntity.toDomain(): PatientPlan = PatientPlan(
     nextAppointmentEpochMs = nextAppointmentEpochMs,
     recipePhotoData = recipePhotoData,
     doctorName = doctorName,
+    doctorSpecialty = doctorSpecialty,
     doctorPhone = doctorPhone,
     doctorEmail = doctorEmail,
     updatedAtEpochMs = updatedAtEpochMs
