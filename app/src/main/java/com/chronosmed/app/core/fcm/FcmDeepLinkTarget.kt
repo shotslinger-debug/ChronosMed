@@ -15,14 +15,19 @@ object FcmDeepLinkParser {
     const val TARGET_DOCTOR_EVOLUTION = "DOCTOR_EVOLUTION"
 
     fun fromDataPayload(data: Map<String, String>): FcmDeepLinkTarget {
+        val rawScreen = data["screen"]?.trim()?.lowercase()
         val rawTarget = data["target"]?.trim()?.uppercase()
         val rawRole = data["role"]?.trim()?.uppercase()
         val patientId = data["patientId"]?.trim()?.takeIf { it.isNotBlank() }
 
         return when {
-            rawTarget == TARGET_DOCTOR_EVOLUTION || rawRole == "DOCTOR" ->
+            rawScreen == "doctor_evolution" ||
+                rawTarget == TARGET_DOCTOR_EVOLUTION ||
+                rawRole == "DOCTOR" ->
                 FcmDeepLinkTarget.DoctorEvolution(patientId = patientId)
-            rawTarget == TARGET_PATIENT_PLAN || rawRole == "PACIENTE" ->
+            rawScreen == "patient_plan" ||
+                rawTarget == TARGET_PATIENT_PLAN ||
+                rawRole == "PACIENTE" ->
                 FcmDeepLinkTarget.PatientPlan
             patientId != null ->
                 FcmDeepLinkTarget.DoctorEvolution(patientId = patientId)

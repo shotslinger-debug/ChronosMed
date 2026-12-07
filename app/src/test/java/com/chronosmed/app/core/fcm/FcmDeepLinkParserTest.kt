@@ -25,4 +25,20 @@ class FcmDeepLinkParserTest {
 
         assertEquals(FcmDeepLinkTarget.PatientPlan, target)
     }
+
+    @Test
+    fun fromDataPayload_supportsBackendScreenKeys() {
+        assertEquals(
+            FcmDeepLinkTarget.DoctorEvolution("rec-99"),
+            FcmDeepLinkParser.fromDataPayload(
+                mapOf("screen" to "doctor_evolution", "patientId" to "rec-99")
+            )
+        )
+        assertEquals(
+            FcmDeepLinkTarget.PatientPlan,
+            FcmDeepLinkParser.fromDataPayload(
+                mapOf("screen" to "patient_plan", "recordId" to "rec-99")
+            )
+        )
+    }
 }
