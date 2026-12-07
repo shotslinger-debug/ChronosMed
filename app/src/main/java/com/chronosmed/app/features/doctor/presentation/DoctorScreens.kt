@@ -744,6 +744,31 @@ private fun PatientRecordDetailSection(
     }
     var selectedPeriodFilter by remember(patient.id) { mutableStateOf("WEEK") }
     var selectedMedicationFilter by remember(patient.id) { mutableStateOf("ALL") }
+    var selectedChartMetricFilter by remember(patient.id) { mutableStateOf("GENERAL") }
+
+    val availableChartMetrics = remember(state.currentMeasurements) {
+        state.currentMeasurements
+            .map { measurementTypeLabelFromUnit(it.unit) }
+            .distinct()
+    }
+    val filteredMeasurements = remember(state.currentMeasurements, selectedChartMetricFilter) {
+        if (selectedChartMetricFilter == "GENERAL") {
+            state.currentMeasurements
+        } else {
+            state.currentMeasurements.filter {
+                measurementTypeLabelFromUnit(it.unit) == selectedChartMetricFilter
+            }
+        }
+    }
+    val filteredChartMean = remember(filteredMeasurements, selectedChartMetricFilter, trend) {
+        if (selectedChartMetricFilter == "GENERAL") {
+            trend?.currentMean
+        } else if (filteredMeasurements.isNotEmpty()) {
+            filteredMeasurements.map { it.value }.average()
+        } else {
+            null
+        }
+    }
 
     val availableMedFilters = remember(state.medicationLogs) {
         state.medicationLogs.map { it.medicationName }.distinct().sorted()
@@ -898,16 +923,41 @@ private fun PatientRecordDetailSection(
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        text = "Evolución histórica",
+                        text = if (selectedChartMetricFilter == "GENERAL") {
+                            "Evolución histórica · General"
+                        } else {
+                            "Evolución histórica · $selectedChartMetricFilter"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (availableChartMetrics.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedChartMetricFilter == "GENERAL",
+                                onClick = { selectedChartMetricFilter = "GENERAL" },
+                                label = { Text("General") }
+                            )
+                            availableChartMetrics.forEach { metricLabel ->
+                                FilterChip(
+                                    selected = selectedChartMetricFilter == metricLabel,
+                                    onClick = { selectedChartMetricFilter = metricLabel },
+                                    label = { Text(metricLabel) }
+                                )
+                            }
+                        }
+                    }
                     EvolutionLineChart(
-                        entries = state.currentMeasurements,
-                        meanValue = trend?.currentMean
+                        entries = filteredMeasurements,
+                        meanValue = filteredChartMean
                     )
                 }
             }
@@ -1038,16 +1088,20 @@ private fun PatientRecordDetailSection(
                 }
             }
         }
-        if (state.currentMeasurements.isNotEmpty()) {
+        if (filteredMeasurements.isNotEmpty()) {
             item {
                 Text(
-                    text = "Historial de mediciones",
+                    text = if (selectedChartMetricFilter == "GENERAL") {
+                        "Historial de mediciones (General)"
+                    } else {
+                        "Historial de mediciones · $selectedChartMetricFilter"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
-        items(state.currentMeasurements, key = { it.id }) { m ->
+        items(filteredMeasurements, key = { it.id }) { m ->
             val measurementLabel = measurementTypeLabelFromUnit(m.unit)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(
