@@ -21,6 +21,7 @@ import com.chronosmed.app.core.fcm.FcmDeepLinkTarget
 import com.chronosmed.app.core.fcm.presentation.NotificationPermissionEffect
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.navigation.AppNavHost
+import com.chronosmed.app.core.settings.presentation.ThemePreferenceViewModel
 import com.chronosmed.app.features.auth.presentation.AuthRootScreen
 import com.chronosmed.app.features.auth.presentation.AuthViewModel
 import com.chronosmed.app.ui.theme.ChronosMedTheme
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val authViewModel: AuthViewModel = hiltViewModel()
+            val themePreferenceViewModel: ThemePreferenceViewModel = hiltViewModel()
             val authState by authViewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(authState.activeSession?.userId) {
@@ -70,6 +72,8 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(
                         session = authState.activeSession,
                         cameraDataSource = cameraDataSource,
+                        themeMode = authState.themeMode,
+                        onSetThemeMode = themePreferenceViewModel::setThemeMode,
                         deepLinkTarget = pendingDeepLink,
                         onDeepLinkConsumed = { pendingDeepLink = null },
                         onLogout = { authViewModel.logout(cachedFcmToken) },

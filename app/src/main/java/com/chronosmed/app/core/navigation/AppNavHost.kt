@@ -16,6 +16,7 @@ import com.chronosmed.app.core.fcm.FcmDeepLinkTarget
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.session.domain.model.UserRole
 import com.chronosmed.app.core.session.domain.model.UserSession
+import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.contact.presentation.ContactRootScreen
 import com.chronosmed.app.features.doctor.presentation.DoctorRootScreen
 import com.chronosmed.app.features.doctor.presentation.DoctorTab
@@ -26,6 +27,8 @@ import com.chronosmed.app.features.patient.presentation.PatientTrackingRootScree
 fun AppNavHost(
     session: UserSession?,
     cameraDataSource: CameraDataSource,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
     deepLinkTarget: FcmDeepLinkTarget? = null,
     onDeepLinkConsumed: () -> Unit = {},
     onLogout: (() -> Unit)? = null,
@@ -158,6 +161,10 @@ fun AppNavHost(
         composable(AppDestination.PATIENT) {
             PatientTrackingRootScreen(
                 cameraDataSource = cameraDataSource,
+                themeMode = themeMode,
+                onSetThemeMode = onSetThemeMode,
+                patientName = session?.fullName,
+                patientEmail = session?.email,
                 onOpenContact = { navController.navigate(AppDestination.CONTACT) },
                 onLogout = onLogout
             )

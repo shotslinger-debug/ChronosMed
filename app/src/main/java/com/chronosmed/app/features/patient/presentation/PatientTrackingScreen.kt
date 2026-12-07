@@ -1,5 +1,6 @@
 package com.chronosmed.app.features.patient.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -33,6 +37,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +53,7 @@ import com.chronosmed.app.core.fcm.presentation.NotificationPermissionEffect
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
+import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.patient.domain.model.PatientPlan
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
@@ -55,9 +63,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+enum class PatientTab(val label: String, val badge: String) {
+    HOME("Inicio", "I"),
+    LOG("Bitácora", "B"),
+    SETTINGS("Ajustes", "A")
+}
+
 @Composable
 fun PatientTrackingRootScreen(
     cameraDataSource: CameraDataSource,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
+    patientName: String? = null,
+    patientEmail: String? = null,
     onOpenContact: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null,
     viewModel: PatientTrackingViewModel = hiltViewModel()
@@ -79,6 +97,10 @@ fun PatientTrackingRootScreen(
     PatientTrackingScreen(
         state = state,
         cameraDataSource = cameraDataSource,
+        themeMode = themeMode,
+        onSetThemeMode = onSetThemeMode,
+        patientName = patientName,
+        patientEmail = patientEmail,
         onRetryPlan = viewModel::refreshPlan,
         onOpenCamera = viewModel::openCamera,
         onCloseCamera = viewModel::closeCamera,
@@ -105,6 +127,10 @@ fun PatientTrackingRootScreen(
 fun PatientTrackingScreen(
     state: PatientTrackingUiState,
     cameraDataSource: CameraDataSource,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
+    patientName: String? = null,
+    patientEmail: String? = null,
     onRetryPlan: () -> Unit,
     onOpenCamera: () -> Unit,
     onCloseCamera: () -> Unit,
@@ -124,33 +150,45 @@ fun PatientTrackingScreen(
     onOpenContact: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null
 ) {
+    var selectedTab by rememberSaveable { mutableStateOf(PatientTab.HOME) }
+
+    BackHandler(enabled = selectedTab != PatientTab.HOME) {
+        selectedTab = PatientTab.HOME
+    }
+
+    val topTitle = when (selectedTab) {
+        PatientTab.HOME -> "ChronosMed · Inicio"
+        PatientTab.LOG -> "ChronosMed · Bitácora"
+        PatientTab.SETTINGS -> "ChronosMed · Configuración"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("ChronosMed · Mi Bitácora") },
-                actions = {
-                    if (onOpenContact != null) {
-                        TextButton(onClick = onOpenContact) {
-                            Text(
-                                text = "Contacto",
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-                    if (onLogout != null) {
-                        TextButton(onClick = onLogout) {
-                            Text(
-                                text = "Salir",
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-                },
+                title = { Text(topTitle) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                PatientTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        icon = {
+                            Text(
+                                text = tab.badge,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -160,93 +198,297 @@ fun PatientTrackingScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                PatientPlanSection(
-                    isLoading = state.isLoadingPlan,
-                    plan = state.plan,
-                    schedules = state.medicationSchedules,
-                    error = state.planError,
-                    onRetry = onRetryPlan
-                )
-            }
-
-            if (state.isLowLight) {
-                item {
-                    LowLightWarningBanner(ambientLux = state.ambientLux)
-                }
-            }
-
-            state.confirmationMessage?.let { message ->
-                item {
-                    FeedbackBanner(
-                        message = message,
-                        isError = false
-                    )
-                }
-            }
-
-            state.formError?.let { error ->
-                item {
-                    FeedbackBanner(
-                        message = error,
-                        isError = true
-                    )
-                }
-            }
-
-            item {
-                MedicationCaptureCard(
-                    state = state,
-                    cameraDataSource = cameraDataSource,
-                    onSelectMedication = onSelectMedication,
-                    onOpenCamera = onOpenCamera,
-                    onCloseCamera = onCloseCamera,
-                    onCapturePhoto = onCapturePhoto,
-                    onNoteChange = onMedicationNoteChange,
-                    onSave = onSaveMedicationLog
-                )
-            }
-
-            item {
-                MeasurementFormCard(
-                    state = state,
-                    onSelectType = onSelectMeasurementType,
-                    onGlucoseChange = onGlucoseInputChange,
-                    onSystolicChange = onSystolicInputChange,
-                    onDiastolicChange = onDiastolicInputChange,
-                    onHeartRateChange = onHeartRateInputChange,
-                    onSpo2Change = onSpo2InputChange,
-                    onWeightChange = onWeightInputChange,
-                    onNoteChange = onMeasurementNoteChange,
-                    onSave = onSaveMeasurement
-                )
-            }
-
-            item {
-                Text(
-                    text = "Historial en dispositivo",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            if (state.medicationLogs.isEmpty() && state.measurements.isEmpty()) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Aún no has registrado tomas ni mediciones hoy.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(16.dp)
+            when (selectedTab) {
+                PatientTab.HOME -> {
+                    item {
+                        PatientPlanSection(
+                            isLoading = state.isLoadingPlan,
+                            plan = state.plan,
+                            schedules = state.medicationSchedules,
+                            error = state.planError,
+                            onRetry = onRetryPlan
+                        )
+                    }
+                    item {
+                        PatientHomeSummaryCard(
+                            measurementsCount = state.measurements.size,
+                            medicationLogsCount = state.medicationLogs.size,
+                            onGoToLog = { selectedTab = PatientTab.LOG },
+                            onRefreshPlan = onRetryPlan
                         )
                     }
                 }
-            } else {
-                items(state.medicationLogs, key = { "med_${it.id}" }) { log ->
-                    MedicationLogItem(log = log)
+
+                PatientTab.LOG -> {
+                    if (state.isLowLight) {
+                        item {
+                            LowLightWarningBanner(ambientLux = state.ambientLux)
+                        }
+                    }
+
+                    state.confirmationMessage?.let { message ->
+                        item {
+                            FeedbackBanner(
+                                message = message,
+                                isError = false
+                            )
+                        }
+                    }
+
+                    state.formError?.let { error ->
+                        item {
+                            FeedbackBanner(
+                                message = error,
+                                isError = true
+                            )
+                        }
+                    }
+
+                    item {
+                        MedicationCaptureCard(
+                            state = state,
+                            cameraDataSource = cameraDataSource,
+                            onSelectMedication = onSelectMedication,
+                            onOpenCamera = onOpenCamera,
+                            onCloseCamera = onCloseCamera,
+                            onCapturePhoto = onCapturePhoto,
+                            onNoteChange = onMedicationNoteChange,
+                            onSave = onSaveMedicationLog
+                        )
+                    }
+
+                    item {
+                        MeasurementFormCard(
+                            state = state,
+                            onSelectType = onSelectMeasurementType,
+                            onGlucoseChange = onGlucoseInputChange,
+                            onSystolicChange = onSystolicInputChange,
+                            onDiastolicChange = onDiastolicInputChange,
+                            onHeartRateChange = onHeartRateInputChange,
+                            onSpo2Change = onSpo2InputChange,
+                            onWeightChange = onWeightInputChange,
+                            onNoteChange = onMeasurementNoteChange,
+                            onSave = onSaveMeasurement
+                        )
+                    }
+
+                    item {
+                        Text(
+                            text = "Historial en dispositivo",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    if (state.medicationLogs.isEmpty() && state.measurements.isEmpty()) {
+                        item {
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Aún no has registrado tomas ni mediciones hoy.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        items(state.medicationLogs, key = { "med_${it.id}" }) { log ->
+                            MedicationLogItem(log = log)
+                        }
+                        items(state.measurements, key = { "meas_${it.id}" }) { measurement ->
+                            MeasurementHistoryItem(measurement = measurement)
+                        }
+                    }
                 }
-                items(state.measurements, key = { "meas_${it.id}" }) { measurement ->
-                    MeasurementHistoryItem(measurement = measurement)
+
+                PatientTab.SETTINGS -> {
+                    item {
+                        PatientSettingsSection(
+                            patientName = patientName ?: state.plan?.patientName,
+                            patientEmail = patientEmail,
+                            themeMode = themeMode,
+                            onSetThemeMode = onSetThemeMode,
+                            onOpenContact = onOpenContact,
+                            onLogout = onLogout
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PatientHomeSummaryCard(
+    measurementsCount: Int,
+    medicationLogsCount: Int,
+    onGoToLog: () -> Unit,
+    onRefreshPlan: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Resumen de tu seguimiento",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Tomas registradas en dispositivo: $medicationLogsCount · Mediciones guardadas: $measurementsCount",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onGoToLog,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Ir a Bitácora")
+                }
+                OutlinedButton(
+                    onClick = onRefreshPlan,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Sincronizar plan")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PatientSettingsSection(
+    patientName: String?,
+    patientEmail: String?,
+    themeMode: ThemeMode,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onOpenContact: (() -> Unit)?,
+    onLogout: (() -> Unit)?
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (!patientName.isNullOrBlank() || !patientEmail.isNullOrBlank()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Perfil del paciente",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (!patientName.isNullOrBlank()) {
+                        Text(
+                            text = patientName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    if (!patientEmail.isNullOrBlank()) {
+                        Text(
+                            text = patientEmail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Apariencia",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Elige el tema visual para tus lecturas diurnas o nocturnas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = themeMode == ThemeMode.SYSTEM,
+                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                        label = { Text("Sistema") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = themeMode == ThemeMode.LIGHT,
+                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                        label = { Text("Claro") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = themeMode == ThemeMode.DARK,
+                        onClick = { onSetThemeMode(ThemeMode.DARK) },
+                        label = { Text("Nocturno") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (onOpenContact != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Soporte y contacto",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Envía una consulta o comunícate por correo, teléfono o WhatsApp.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = onOpenContact,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Abrir Contáctame")
+                    }
+                }
+            }
+        }
+
+        if (onLogout != null) {
+            Button(
+                onClick = onLogout,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("Cerrar sesión")
             }
         }
     }
