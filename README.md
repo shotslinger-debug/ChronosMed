@@ -25,8 +25,8 @@ Aplicación móvil nativa para Android (*Compose-First*, MVVM, Clean Architectur
 
 ## Configuración de Entorno (Sin Secretos)
 
-- **URL base de API**: definida en `app/build.gradle.kts` mediante `buildConfigField("String", "API_BASE_URL", ...)` y consumida por `NetworkModule`. No almacenar tokens ni contraseñas en el código fuente; el JWT se guarda en tiempo de ejecución vía `DataStoreSessionManagerImpl`.
-- **Firebase / FCM**: cuando se habilite el módulo de notificaciones, colocar `app/google-services.json` únicamente en local (excluido del repositorio) y nunca commitear credenciales de cuenta de servicio.
+- **URL base de API (Producción HTTPS)**: `https://chronosmed-api.onrender.com/` (Swagger UI: `https://chronosmed-api.onrender.com/api/docs`), definida en `app/build.gradle.kts` mediante `buildConfigField("String", "API_BASE_URL", ...)` y consumida por `NetworkModule`. No almacenar tokens ni contraseñas en el código fuente; el JWT se guarda en tiempo de ejecución vía `DataStoreSessionManagerImpl`.
+- **Firebase / FCM**: `app/google-services.json` se mantiene únicamente en local (excluido en `.gitignore`) junto con el plugin `com.google.gms.google-services`; la cuenta de servicio de Firebase Admin vive únicamente en las variables de entorno del backend (`FIREBASE_SERVICE_ACCOUNT_JSON`).
 
 ## Comandos de Verificación
 
