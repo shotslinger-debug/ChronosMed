@@ -127,7 +127,6 @@ fun DoctorRootScreen(
                     DoctorTab.EVOLUTION -> EvolutionSection(state = state)
                     DoctorTab.SETTINGS -> DoctorSettingsSection(
                         themeMode = state.themeMode,
-                        ambientLux = state.ambientLux,
                         patientsCount = state.patients.size,
                         onSetThemeMode = onSetThemeMode,
                         onOpenContact = onOpenContact,
@@ -210,6 +209,8 @@ private fun RecordEditorForm(
     var condition by remember(initial.id) { mutableStateOf(initial.condition) }
     var target by remember(initial.id) { mutableStateOf(initial.targetRange) }
     var plan by remember(initial.id) { mutableStateOf(initial.medicationPlan) }
+    var trackGlucose by remember(initial.id) { mutableStateOf(initial.trackGlucose) }
+    var trackBloodPressure by remember(initial.id) { mutableStateOf(initial.trackBloodPressure) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -244,10 +245,27 @@ private fun RecordEditorForm(
         OutlinedTextField(
             value = plan,
             onValueChange = { plan = it },
-            label = { Text("Medicación e indicaciones") },
+            label = { Text("Medicación e indicaciones (ej. Metformina cada 12h)") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2
         )
+        Text(
+            text = "Mediciones habilitadas para el paciente",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = trackGlucose,
+                onClick = { trackGlucose = !trackGlucose },
+                label = { Text(if (trackGlucose) "✓ Glucosa" else "Glucosa") }
+            )
+            FilterChip(
+                selected = trackBloodPressure,
+                onClick = { trackBloodPressure = !trackBloodPressure },
+                label = { Text(if (trackBloodPressure) "✓ Presión arterial" else "Presión arterial") }
+            )
+        }
         if (error != null) {
             Text(text = error, color = MaterialTheme.colorScheme.error)
         }
@@ -263,7 +281,9 @@ private fun RecordEditorForm(
                             patientEmail = email.trim(),
                             condition = condition.trim(),
                             targetRange = target.trim(),
-                            medicationPlan = plan.trim()
+                            medicationPlan = plan.trim(),
+                            trackGlucose = trackGlucose,
+                            trackBloodPressure = trackBloodPressure
                         )
                     )
                 },
@@ -385,91 +405,121 @@ private fun EvolutionSection(state: DoctorUiState) {
 @Composable
 private fun DoctorSettingsSection(
     themeMode: ThemeMode,
-    ambientLux: Float?,
     patientsCount: Int,
     onSetThemeMode: (ThemeMode) -> Unit,
     onOpenContact: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            text = "Ajustes del consultorio",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Apariencia", fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Elige el tema visual más cómodo para tu jornada.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = themeMode == ThemeMode.SYSTEM,
-                        onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                        label = { Text("Automático") }
-                    )
-                    FilterChip(
-                        selected = themeMode == ThemeMode.LIGHT,
-                        onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                        label = { Text("Claro") }
-                    )
-                    FilterChip(
-                        selected = themeMode == ThemeMode.DARK,
-                        onClick = { onSetThemeMode(ThemeMode.DARK) },
-                        label = { Text("Oscuro") }
-                    )
-                }
-            }
+    var doctorDisplayName by remember { mutableStateOf("") }
+    var clinicSpecialty by remember { mutableStateOf("") }
+    var profileSaved by remember { mutableStateOf(false) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text(
+                text = "Ajustes del médico",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Iluminación del entorno", fontWeight = FontWeight.Bold)
-                val luxText = when {
-                    ambientLux == null -> "Midiendo iluminación ambiental..."
-                    ambientLux < 0f -> "No disponible en este dispositivo"
-                    ambientLux < 40f -> String.format(
-                        Locale.US,
-                        "%.0f lx · Ambiente con poca luz; te sugerimos usar el tema Oscuro.",
-                        ambientLux
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Datos del médico", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Corrige o actualiza tu nombre visible y especialidad de consulta.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    else -> String.format(
-                        Locale.US,
-                        "%.0f lx · Iluminación adecuada para consulta.",
-                        ambientLux
-                    )
-                }
-                Text(luxText, style = MaterialTheme.typography.bodyMedium)
-                if (ambientLux != null && ambientLux in 0f..39.9f && themeMode != ThemeMode.DARK) {
-                    OutlinedButton(onClick = { onSetThemeMode(ThemeMode.DARK) }) {
-                        Text("Activar modo Oscuro")
-                    }
-                }
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Resumen y cuenta", fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Pacientes en seguimiento: $patientsCount",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                if (onOpenContact != null) {
-                    OutlinedButton(
-                        onClick = onOpenContact,
+                    OutlinedTextField(
+                        value = doctorDisplayName,
+                        onValueChange = {
+                            doctorDisplayName = it
+                            profileSaved = false
+                        },
+                        label = { Text("Nombre completo") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Enviar mensaje de soporte o contacto")
-                    }
-                }
-                if (onLogout != null) {
+                    )
+                    OutlinedTextField(
+                        value = clinicSpecialty,
+                        onValueChange = {
+                            clinicSpecialty = it
+                            profileSaved = false
+                        },
+                        label = { Text("Especialidad o consultorio") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Button(
-                        onClick = onLogout,
+                        onClick = { profileSaved = doctorDisplayName.isNotBlank() },
+                        enabled = doctorDisplayName.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Cerrar sesión")
+                        Text("Guardar datos del médico")
+                    }
+                    if (profileSaved) {
+                        Text(
+                            text = "Datos actualizados para tu sesión actual.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Apariencia", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Elige el tema visual más cómodo para tu jornada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                            label = { Text("Automático") }
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.LIGHT,
+                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                            label = { Text("Claro") }
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.DARK,
+                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                            label = { Text("Oscuro") }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Resumen y cuenta", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Pacientes en seguimiento: $patientsCount",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (onOpenContact != null) {
+                        OutlinedButton(
+                            onClick = onOpenContact,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Enviar mensaje de soporte o contacto")
+                        }
+                    }
+                    if (onLogout != null) {
+                        Button(
+                            onClick = onLogout,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cerrar sesión")
+                        }
                     }
                 }
             }

@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.chronosmed.app.core.hardware.camera.domain.usecase.CaptureMedicationPhotoUseCase
 import com.chronosmed.app.core.hardware.haptics.domain.usecase.TriggerHapticPulseUseCase
 import com.chronosmed.app.core.hardware.lightsensor.domain.usecase.ObserveAmbientLightUseCase
+import com.chronosmed.app.features.patient.domain.model.PatientPlan
 import com.chronosmed.app.features.patient.domain.usecase.ObservePatientPlanUseCase
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
 import com.chronosmed.app.features.tracking.domain.model.MeasurementType
+import com.chronosmed.app.features.tracking.domain.model.MedicationLog
 import com.chronosmed.app.features.tracking.domain.usecase.LogMedicationWithPhotoUseCase
 import com.chronosmed.app.features.tracking.domain.usecase.ObserveMedicationLogsUseCase
 import com.chronosmed.app.features.tracking.domain.usecase.ObserveTrackingMeasurementsUseCase
@@ -50,10 +52,23 @@ class PatientTrackingViewModel @Inject constructor(
         observePatientPlanUseCase()
             .onEach { plan ->
                 _uiState.update { state ->
+                    val schedules = buildMedicationSchedules(plan, state.medicationLogs)
+                    val selectedMed = state.selectedMedicationName.takeIf { current ->
+                        schedules.any { it.name == current }
+                    } ?: schedules.firstOrNull()?.name.orEmpty()
+                    val resolvedType = when {
+                        plan == null -> state.selectedMeasurementType
+                        plan.trackGlucose && !plan.trackBloodPressure -> MeasurementType.GLUCOSE
+                        !plan.trackGlucose && plan.trackBloodPressure -> MeasurementType.BLOOD_PRESSURE
+                        else -> state.selectedMeasurementType
+                    }
                     state.copy(
                         isLoadingPlan = false,
                         plan = plan,
-                        planError = if (plan != null) null else state.planError
+                        planError = if (plan != null) null else state.planError,
+                        medicationSchedules = schedules,
+                        selectedMedicationName = selectedMed,
+                        selectedMeasurementType = resolvedType
                     )
                 }
             }
@@ -76,7 +91,15 @@ class PatientTrackingViewModel @Inject constructor(
 
     private fun observeMedicationLogs() {
         observeMedicationLogsUseCase()
-            .onEach { logs -> _uiState.update { it.copy(medicationLogs = logs) } }
+            .onEach { logs ->
+                _uiState.update { state ->
+                    val schedules = buildMedicationSchedules(state.plan, logs)
+                    state.copy(
+                        medicationLogs = logs,
+                        medicationSchedules = schedules
+                    )
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -109,6 +132,16 @@ class PatientTrackingViewModel @Inject constructor(
             } else {
                 _uiState.update { it.copy(isLoadingPlan = false, planError = null) }
             }
+        }
+    }
+
+    fun selectMedication(name: String) {
+        _uiState.update {
+            it.copy(
+                selectedMedicationName = name,
+                formError = null,
+                confirmationMessage = null
+            )
         }
     }
 
@@ -180,7 +213,9 @@ class PatientTrackingViewModel @Inject constructor(
     fun saveMedicationLog() {
         val state = _uiState.value
         val plan = state.plan
-        val medName = plan?.medicationName?.ifBlank { plan.medicationPlan } ?: ""
+        val medName = state.selectedMedicationName.ifBlank {
+            plan?.medicationName?.ifBlank { plan.medicationPlan } ?: ""
+        }
         val dosage = plan?.dosage ?: ""
         val photoUri = state.capturedPhotoUri.orEmpty()
 
@@ -272,7 +307,49 @@ class PatientTrackingViewModel @Inject constructor(
         super.onCleared()
     }
 
+    private fun buildMedicationSchedules(
+        plan: PatientPlan?,
+        logs: List<MedicationLog>
+    ): List<MedicationScheduleItem> {
+        if (plan == null) return emptyList()
+        val rawItems = plan.medicationPlan
+            .split(',', ';', '\n')
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .ifEmpty {
+                listOf(plan.medicationName.ifBlank { "Medicación indicada" })
+            }
+
+        return rawItems.map { item ->
+            val intervalHours = extractIntervalHours(item, plan.scheduleLabel)
+            val matchingLogs = logs.filter { log ->
+                log.medicationName.equals(item, ignoreCase = true) ||
+                    item.contains(log.medicationName, ignoreCase = true)
+            }
+            val firstTaken = matchingLogs.minOfOrNull { it.takenAtEpochMs }
+            val lastTaken = matchingLogs.maxOfOrNull { it.takenAtEpochMs }
+            val nextDue = lastTaken?.plus(intervalHours * MILLIS_PER_HOUR)
+            MedicationScheduleItem(
+                name = item,
+                intervalHours = intervalHours,
+                firstTakenEpochMs = firstTaken,
+                lastTakenEpochMs = lastTaken,
+                nextDueEpochMs = nextDue
+            )
+        }
+    }
+
+    private fun extractIntervalHours(itemText: String, fallbackSchedule: String): Int {
+        val match = INTERVAL_REGEX.find(itemText) ?: INTERVAL_REGEX.find(fallbackSchedule)
+        return match?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 72)
+            ?: DEFAULT_INTERVAL_HOURS
+    }
+
     companion object {
         const val LOW_LIGHT_THRESHOLD_LUX = 15f
+        private const val DEFAULT_INTERVAL_HOURS = 8
+        private const val MILLIS_PER_HOUR = 3_600_000L
+        private val INTERVAL_REGEX =
+            Regex("""(?:cada\s*)?(\d{1,2})\s*(?:h|hr|hrs|hora|horas)\b""", RegexOption.IGNORE_CASE)
     }
 }

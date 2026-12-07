@@ -66,6 +66,7 @@ fun PatientTrackingRootScreen(
         onOpenCamera = viewModel::openCamera,
         onCloseCamera = viewModel::closeCamera,
         onCapturePhoto = viewModel::captureMedicationPhoto,
+        onSelectMedication = viewModel::selectMedication,
         onMedicationNoteChange = viewModel::updateMedicationNote,
         onSaveMedicationLog = viewModel::saveMedicationLog,
         onSelectMeasurementType = viewModel::selectMeasurementType,
@@ -88,6 +89,7 @@ fun PatientTrackingScreen(
     onOpenCamera: () -> Unit,
     onCloseCamera: () -> Unit,
     onCapturePhoto: () -> Unit,
+    onSelectMedication: (String) -> Unit,
     onMedicationNoteChange: (String) -> Unit,
     onSaveMedicationLog: () -> Unit,
     onSelectMeasurementType: (MeasurementType) -> Unit,
@@ -139,6 +141,7 @@ fun PatientTrackingScreen(
                 PatientPlanSection(
                     isLoading = state.isLoadingPlan,
                     plan = state.plan,
+                    schedules = state.medicationSchedules,
                     error = state.planError,
                     onRetry = onRetryPlan
                 )
@@ -172,6 +175,7 @@ fun PatientTrackingScreen(
                 MedicationCaptureCard(
                     state = state,
                     cameraDataSource = cameraDataSource,
+                    onSelectMedication = onSelectMedication,
                     onOpenCamera = onOpenCamera,
                     onCloseCamera = onCloseCamera,
                     onCapturePhoto = onCapturePhoto,
@@ -226,6 +230,7 @@ fun PatientTrackingScreen(
 private fun PatientPlanSection(
     isLoading: Boolean,
     plan: PatientPlan?,
+    schedules: List<MedicationScheduleItem>,
     error: String?,
     onRetry: () -> Unit
 ) {
@@ -297,9 +302,25 @@ private fun PatientPlanSection(
                     )
                     Text("Padecimiento: ${plan.condition}")
                     Text("Rango objetivo: ${plan.targetRange}")
-                    Text("Medicación: ${plan.medicationPlan}")
-                    if (plan.scheduleLabel.isNotBlank()) {
-                        Text("Horario: ${plan.scheduleLabel}")
+                    if (schedules.isNotEmpty()) {
+                        Text(
+                            text = "Medicamentos y horarios:",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        schedules.forEach { item ->
+                            val scheduleStatus = if (item.nextDueEpochMs != null) {
+                                "Cada ${item.intervalHours} h · Próxima: ${formatEpoch(item.nextDueEpochMs)}"
+                            } else {
+                                "Cada ${item.intervalHours} h · El conteo inicia con tu primera toma"
+                            }
+                            Text(
+                                text = "• ${item.name} ($scheduleStatus)",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    } else {
+                        Text("Medicación: ${plan.medicationPlan}")
                     }
                 }
             }
@@ -354,6 +375,7 @@ private fun FeedbackBanner(
 private fun MedicationCaptureCard(
     state: PatientTrackingUiState,
     cameraDataSource: CameraDataSource,
+    onSelectMedication: (String) -> Unit,
     onOpenCamera: () -> Unit,
     onCloseCamera: () -> Unit,
     onCapturePhoto: () -> Unit,
@@ -370,6 +392,22 @@ private fun MedicationCaptureCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
+
+            if (state.medicationSchedules.isNotEmpty()) {
+                Text(
+                    text = "Selecciona el medicamento:",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.medicationSchedules.forEach { item ->
+                        FilterChip(
+                            selected = state.selectedMedicationName == item.name,
+                            onClick = { onSelectMedication(item.name) },
+                            label = { Text("${item.name} · cada ${item.intervalHours} h") }
+                        )
+                    }
+                }
+            }
 
             if (state.isCameraOpen) {
                 MedicationCameraPreviewSection(
@@ -431,6 +469,9 @@ private fun MeasurementFormCard(
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit
 ) {
+    val allowGlucose = state.plan?.trackGlucose ?: true
+    val allowBloodPressure = state.plan?.trackBloodPressure ?: true
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -442,66 +483,82 @@ private fun MeasurementFormCard(
                 fontWeight = FontWeight.SemiBold
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = state.selectedMeasurementType == MeasurementType.GLUCOSE,
-                    onClick = { onSelectType(MeasurementType.GLUCOSE) },
-                    label = { Text("Glucosa (mg/dL)") }
+            if (!allowGlucose && !allowBloodPressure) {
+                Text(
+                    text = "Tu médico no habilitó mediciones clínicas para este plan.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FilterChip(
-                    selected = state.selectedMeasurementType == MeasurementType.BLOOD_PRESSURE,
-                    onClick = { onSelectType(MeasurementType.BLOOD_PRESSURE) },
-                    label = { Text("Presión arterial") }
-                )
-            }
-
-            when (state.selectedMeasurementType) {
-                MeasurementType.GLUCOSE -> {
-                    OutlinedTextField(
-                        value = state.glucoseInput,
-                        onValueChange = onGlucoseChange,
-                        label = { Text("Glucosa (mg/dL)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
-                MeasurementType.BLOOD_PRESSURE -> {
+            } else {
+                if (allowGlucose && allowBloodPressure) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = state.systolicInput,
-                            onValueChange = onSystolicChange,
-                            label = { Text("Sistólica") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
+                        FilterChip(
+                            selected = state.selectedMeasurementType == MeasurementType.GLUCOSE,
+                            onClick = { onSelectType(MeasurementType.GLUCOSE) },
+                            label = { Text("Glucosa (mg/dL)") }
                         )
-                        OutlinedTextField(
-                            value = state.diastolicInput,
-                            onValueChange = onDiastolicChange,
-                            label = { Text("Diastólica") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
+                        FilterChip(
+                            selected = state.selectedMeasurementType == MeasurementType.BLOOD_PRESSURE,
+                            onClick = { onSelectType(MeasurementType.BLOOD_PRESSURE) },
+                            label = { Text("Presión arterial") }
                         )
                     }
                 }
-            }
 
-            OutlinedTextField(
-                value = state.measurementNote,
-                onValueChange = onNoteChange,
-                label = { Text("Nota opcional") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
+                val effectiveType = when {
+                    allowGlucose && !allowBloodPressure -> MeasurementType.GLUCOSE
+                    !allowGlucose && allowBloodPressure -> MeasurementType.BLOOD_PRESSURE
+                    else -> state.selectedMeasurementType
+                }
 
-            Button(
-                onClick = onSave,
-                enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (state.isSaving) "Guardando..." else "Guardar medición")
+                when (effectiveType) {
+                    MeasurementType.GLUCOSE -> {
+                        OutlinedTextField(
+                            value = state.glucoseInput,
+                            onValueChange = onGlucoseChange,
+                            label = { Text("Glucosa (mg/dL)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                    MeasurementType.BLOOD_PRESSURE -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = state.systolicInput,
+                                onValueChange = onSystolicChange,
+                                label = { Text("Sistólica") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = state.diastolicInput,
+                                onValueChange = onDiastolicChange,
+                                label = { Text("Diastólica") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = state.measurementNote,
+                    onValueChange = onNoteChange,
+                    label = { Text("Nota opcional") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                Button(
+                    onClick = onSave,
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.isSaving) "Guardando..." else "Guardar medición")
+                }
             }
             Spacer(modifier = Modifier.height(2.dp))
         }
