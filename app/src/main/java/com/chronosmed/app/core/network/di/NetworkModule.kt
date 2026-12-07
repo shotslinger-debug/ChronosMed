@@ -56,7 +56,7 @@ object NetworkModule {
         okHttpClient: OkHttpClient,
         json: Json
     ): Retrofit {
-        val contentType = "application/json; charset=UTF8".toMediaType()
+        val contentType = "application/json; charset=utf-8".toMediaType()
         return Retrofit.Builder()
             .baseUrl(BuildConfig.API_BASE_URL)
             .client(okHttpClient)
