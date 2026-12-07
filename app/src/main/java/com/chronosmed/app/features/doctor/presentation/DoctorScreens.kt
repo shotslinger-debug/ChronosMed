@@ -242,6 +242,20 @@ private fun PatientsListSection(
     onOpenEvolution: (PatientRecord) -> Unit,
     onShare: ((PatientRecord) -> Unit)? = null
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredPatients = remember(patients, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isBlank()) {
+            patients
+        } else {
+            patients.filter { p ->
+                p.patientName.contains(q, ignoreCase = true) ||
+                    p.patientEmail.contains(q, ignoreCase = true) ||
+                    p.condition.contains(q, ignoreCase = true)
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Button(
             onClick = onNewRecord,
@@ -249,6 +263,21 @@ private fun PatientsListSection(
         ) {
             Text("+ Nuevo Expediente Enlazado")
         }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("Buscar paciente (nombre, correo o padecimiento)") },
+            singleLine = true,
+            trailingIcon = {
+                if (searchQuery.isNotBlank()) {
+                    TextButton(onClick = { searchQuery = "" }) {
+                        Text("Limpiar")
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
         shareFeedbackMessage?.let { msg ->
             Spacer(modifier = Modifier.height(8.dp))
             Card(
@@ -264,13 +293,17 @@ private fun PatientsListSection(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        if (patients.isEmpty()) {
+        if (filteredPatients.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Text(
-                    text = "Aún no tienes pacientes registrados. Crea un expediente nuevo o espera a que un paciente apruebe compartir el suyo contigo.",
+                    text = if (searchQuery.isBlank()) {
+                        "Aún no tienes pacientes registrados. Crea un expediente nuevo o espera a que un paciente apruebe compartir el suyo contigo."
+                    } else {
+                        "No se encontraron pacientes que coincidan con \"$searchQuery\"."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp)
@@ -278,7 +311,7 @@ private fun PatientsListSection(
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(patients, key = { it.id }) { patient ->
+                items(filteredPatients, key = { it.id }) { patient ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -1005,7 +1038,17 @@ private fun PatientRecordDetailSection(
                 }
             }
         }
+        if (state.currentMeasurements.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Historial de mediciones",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         items(state.currentMeasurements, key = { it.id }) { m ->
+            val measurementLabel = measurementTypeLabelFromUnit(m.unit)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(
                     modifier = Modifier
@@ -1013,8 +1056,18 @@ private fun PatientRecordDetailSection(
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text(m.timestampLabel, fontWeight = FontWeight.SemiBold)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = measurementLabel,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = m.timestampLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
                         if (m.note.isNotBlank()) {
                             Text(m.note, style = MaterialTheme.typography.bodySmall)
                         }
@@ -1049,6 +1102,15 @@ private fun MedicationLogSummaryRow(log: DoctorMedicationLog) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+private fun measurementTypeLabelFromUnit(unit: String): String = when (unit.trim().lowercase()) {
+    "mg/dl" -> "Glucosa"
+    "mmhg" -> "Presión arterial"
+    "lpm", "bpm" -> "Frecuencia cardíaca"
+    "%" -> "Saturación SpO₂"
+    "kg" -> "Peso corporal"
+    else -> "Medición clínica"
 }
 
 private fun formatDoctorDateTime(epochMs: Long): String =

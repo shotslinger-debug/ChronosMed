@@ -90,14 +90,17 @@ class RoomDoctorRepositoryImpl @Inject constructor(
         cachedMedicationLogs[patientId].orEmpty()
 
     override suspend fun getPatientRecipeHistory(patientId: String): List<DoctorRecipeEntry> {
-        return doctorDao.getRecipeHistoryForPatient(patientId).map { entity ->
-            DoctorRecipeEntry(
-                id = entity.id,
-                photoData = entity.photoData,
-                medicationSummary = entity.medicationSummary,
-                createdAtEpochMs = entity.createdAtEpochMs
-            )
-        }
+        return doctorDao.getRecipeHistoryForPatient(patientId)
+            .sortedByDescending { it.createdAtEpochMs }
+            .distinctBy { it.photoData }
+            .map { entity ->
+                DoctorRecipeEntry(
+                    id = entity.id,
+                    photoData = entity.photoData,
+                    medicationSummary = entity.medicationSummary,
+                    createdAtEpochMs = entity.createdAtEpochMs
+                )
+            }
     }
 
     override suspend fun sharePatientRecord(
