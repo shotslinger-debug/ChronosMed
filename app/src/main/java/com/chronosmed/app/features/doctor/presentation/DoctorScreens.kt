@@ -1,5 +1,6 @@
 package com.chronosmed.app.features.doctor.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,6 +64,14 @@ fun DoctorRootScreen(
     onCloseRecipeCamera: (() -> Unit)? = null,
     onCaptureRecipePhoto: (() -> Unit)? = null
 ) {
+    BackHandler(enabled = state.isEditingRecord || state.activeTab != DoctorTab.PATIENTS) {
+        if (state.isEditingRecord) {
+            onCancelEdit()
+        } else {
+            onSelectTab(DoctorTab.PATIENTS)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
