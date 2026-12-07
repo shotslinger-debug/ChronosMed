@@ -12,7 +12,17 @@ data class PatientRecord(
     val trackHeartRate: Boolean = false,
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
+    val nextAppointmentEpochMs: Long? = null,
     val latestValueLabel: String
+)
+
+data class DoctorMedicationLog(
+    val id: String,
+    val medicationName: String,
+    val dosage: String,
+    val note: String,
+    val photoPath: String,
+    val takenAtEpochMs: Long
 )
 
 data class MeasurementEntry(

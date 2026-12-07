@@ -19,7 +19,7 @@ import com.chronosmed.app.core.database.entity.TrackingMeasurementEntity
         TrackingMeasurementEntity::class,
         MedicationLogEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class ChronosMedDatabase : RoomDatabase() {

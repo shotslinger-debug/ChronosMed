@@ -11,6 +11,7 @@ import com.chronosmed.app.core.settings.domain.usecase.UpdateThemePreferenceUseC
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.usecase.CalculateClinicalTrendUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientEvolutionUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLogsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +27,7 @@ class DoctorViewModel @Inject constructor(
     private val observePatients: ObserveDoctorPatientsUseCase,
     private val saveMedicalRecord: SaveMedicalRecordUseCase,
     private val getPatientEvolution: GetPatientEvolutionUseCase,
+    private val getPatientMedicationLogs: GetPatientMedicationLogsUseCase,
     private val calculateTrend: CalculateClinicalTrendUseCase,
     private val observeThemePreference: ObserveThemePreferenceUseCase,
     private val updateThemePreference: UpdateThemePreferenceUseCase,
@@ -71,10 +73,12 @@ class DoctorViewModel @Inject constructor(
     private fun loadEvolution(patient: PatientRecord) {
         viewModelScope.launch {
             val (current, previous) = getPatientEvolution(patient.id)
+            val logs = getPatientMedicationLogs(patient.id)
             val trend = calculateTrend(current, previous)
             _uiState.update {
                 it.copy(
                     currentMeasurements = current,
+                    medicationLogs = logs,
                     trend = trend
                 )
             }

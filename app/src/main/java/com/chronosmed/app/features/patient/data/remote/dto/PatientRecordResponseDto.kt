@@ -17,6 +17,7 @@ data class PatientRecordResponseDto(
     val trackHeartRate: Boolean = false,
     val trackSpo2: Boolean = false,
     val trackWeight: Boolean = false,
+    val nextAppointmentEpochMs: Long? = null,
     val doctorName: String = "",
     val doctorPhone: String = "",
     val doctorEmail: String = ""

@@ -31,14 +31,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chronosmed.app.core.fcm.AppointmentReminderWorker
 import com.chronosmed.app.core.fcm.presentation.NotificationPermissionEffect
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
@@ -60,7 +63,18 @@ fun PatientTrackingRootScreen(
     viewModel: PatientTrackingViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     NotificationPermissionEffect()
+
+    LaunchedEffect(state.plan?.id, state.plan?.nextAppointmentEpochMs) {
+        val currentPlan = state.plan ?: return@LaunchedEffect
+        AppointmentReminderWorker.scheduleReminders(
+            context = context,
+            planId = currentPlan.id,
+            doctorName = currentPlan.doctorName,
+            appointmentEpochMs = currentPlan.nextAppointmentEpochMs
+        )
+    }
 
     PatientTrackingScreen(
         state = state,
@@ -314,6 +328,21 @@ private fun PatientPlanSection(
                     )
                     Text("Padecimiento: ${plan.condition}")
                     Text("Rango objetivo: ${plan.targetRange}")
+                    plan.nextAppointmentEpochMs?.let { apptMs ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Próxima cita: ${formatEpoch(apptMs)} (recordatorios 24h y 2h antes)",
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
                     if (schedules.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(

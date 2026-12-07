@@ -16,6 +16,7 @@ import com.chronosmed.app.features.doctor.domain.model.TrendDirection
 import com.chronosmed.app.features.doctor.domain.repository.DoctorRepository
 import com.chronosmed.app.features.doctor.domain.usecase.CalculateClinicalTrendUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.GetPatientEvolutionUseCase
+import com.chronosmed.app.features.doctor.domain.usecase.GetPatientMedicationLogsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.ObserveDoctorPatientsUseCase
 import com.chronosmed.app.features.doctor.domain.usecase.SaveMedicalRecordUseCase
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,7 @@ class DoctorViewModelTest {
         observePatients = ObserveDoctorPatientsUseCase(doctorRepository),
         saveMedicalRecord = SaveMedicalRecordUseCase(doctorRepository),
         getPatientEvolution = GetPatientEvolutionUseCase(doctorRepository),
+        getPatientMedicationLogs = GetPatientMedicationLogsUseCase(doctorRepository),
         calculateTrend = CalculateClinicalTrendUseCase(),
         observeThemePreference = ObserveThemePreferenceUseCase(themeRepository),
         updateThemePreference = UpdateThemePreferenceUseCase(themeRepository),

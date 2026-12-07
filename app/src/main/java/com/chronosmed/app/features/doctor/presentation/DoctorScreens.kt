@@ -1,5 +1,7 @@
 package com.chronosmed.app.features.doctor.presentation
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,14 +38,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
 import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
+import com.chronosmed.app.features.doctor.domain.model.DoctorMedicationLog
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
 import com.chronosmed.app.features.doctor.domain.model.TrendDirection
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -264,6 +271,8 @@ private fun RecordEditorForm(
     var trackHeartRate by remember(initial.id) { mutableStateOf(initial.trackHeartRate) }
     var trackSpo2 by remember(initial.id) { mutableStateOf(initial.trackSpo2) }
     var trackWeight by remember(initial.id) { mutableStateOf(initial.trackWeight) }
+    var nextAppointmentEpochMs by remember(initial.id) { mutableStateOf(initial.nextAppointmentEpochMs) }
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -413,6 +422,62 @@ private fun RecordEditorForm(
             }
         }
         Text(
+            text = "Próxima cita médica",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = nextAppointmentEpochMs?.let {
+                        "Cita programada: ${formatDoctorDateTime(it)}"
+                    } ?: "Sin cita programada (se notificará 24h y 2h antes al paciente)",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply {
+                                nextAppointmentEpochMs?.let { timeInMillis = it }
+                            }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute ->
+                                            val chosen = Calendar.getInstance().apply {
+                                                set(year, month, day, hour, minute, 0)
+                                                set(Calendar.MILLISECOND, 0)
+                                            }
+                                            nextAppointmentEpochMs = chosen.timeInMillis
+                                        },
+                                        cal.get(Calendar.HOUR_OF_DAY),
+                                        cal.get(Calendar.MINUTE),
+                                        true
+                                    ).show()
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (nextAppointmentEpochMs == null) "Programar cita" else "Cambiar fecha/hora")
+                    }
+                    if (nextAppointmentEpochMs != null) {
+                        TextButton(onClick = { nextAppointmentEpochMs = null }) {
+                            Text("Quitar")
+                        }
+                    }
+                }
+            }
+        }
+        Text(
             text = "Mediciones habilitadas para el paciente",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold
@@ -512,7 +577,8 @@ private fun RecordEditorForm(
                             trackBloodPressure = trackBloodPressure,
                             trackHeartRate = trackHeartRate,
                             trackSpo2 = trackSpo2,
-                            trackWeight = trackWeight
+                            trackWeight = trackWeight,
+                            nextAppointmentEpochMs = nextAppointmentEpochMs
                         )
                     )
                 },
@@ -547,6 +613,35 @@ private fun PatientRecordDetailSection(
         if (patient.trackSpo2) add("SpO₂")
         if (patient.trackWeight) add("Peso")
     }
+    var selectedPeriodFilter by remember(patient.id) { mutableStateOf("WEEK") }
+    var selectedMedicationFilter by remember(patient.id) { mutableStateOf("ALL") }
+
+    val availableMedFilters = remember(state.medicationLogs) {
+        state.medicationLogs.map { it.medicationName }.distinct().sorted()
+    }
+    val nowMs = System.currentTimeMillis()
+    val filteredLogs = remember(state.medicationLogs, selectedPeriodFilter, selectedMedicationFilter) {
+        val periodCutoff = when (selectedPeriodFilter) {
+            "TODAY" -> nowMs - 24L * 60 * 60 * 1000L
+            "WEEK" -> nowMs - 7L * 24 * 60 * 60 * 1000L
+            else -> 0L
+        }
+        state.medicationLogs.filter { log ->
+            val matchesPeriod = log.takenAtEpochMs >= periodCutoff
+            val matchesMed = selectedMedicationFilter == "ALL" ||
+                log.medicationName.equals(selectedMedicationFilter, ignoreCase = true)
+            matchesPeriod && matchesMed
+        }
+    }
+    val groupedLogs = remember(filteredLogs, selectedPeriodFilter) {
+        filteredLogs.groupBy { log ->
+            if (selectedPeriodFilter == "ALL") {
+                formatDoctorWeekLabel(log.takenAtEpochMs)
+            } else {
+                formatDoctorDayLabel(log.takenAtEpochMs)
+            }
+        }
+    }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -580,6 +675,12 @@ private fun PatientRecordDetailSection(
                     Text("Resumen clínico", fontWeight = FontWeight.Bold)
                     Text("Meta clínica: ${patient.targetRange}", style = MaterialTheme.typography.bodyMedium)
                     Text("Último registro: ${patient.latestValueLabel}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Próxima cita: ${patient.nextAppointmentEpochMs?.let { formatDoctorDateTime(it) } ?: "Sin cita programada"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     Text(
                         text = "Mediciones habilitadas:",
                         style = MaterialTheme.typography.labelMedium,
@@ -682,6 +783,74 @@ private fun PatientRecordDetailSection(
                 }
             }
         }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Tomas de medicación registradas", fontWeight = FontWeight.Bold)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedPeriodFilter == "TODAY",
+                            onClick = { selectedPeriodFilter = "TODAY" },
+                            label = { Text("Hoy") }
+                        )
+                        FilterChip(
+                            selected = selectedPeriodFilter == "WEEK",
+                            onClick = { selectedPeriodFilter = "WEEK" },
+                            label = { Text("Por días (7d)") }
+                        )
+                        FilterChip(
+                            selected = selectedPeriodFilter == "ALL",
+                            onClick = { selectedPeriodFilter = "ALL" },
+                            label = { Text("Por semanas") }
+                        )
+                    }
+                    if (availableMedFilters.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedMedicationFilter == "ALL",
+                                onClick = { selectedMedicationFilter = "ALL" },
+                                label = { Text("Todos los medicamentos") }
+                            )
+                            availableMedFilters.forEach { medName ->
+                                FilterChip(
+                                    selected = selectedMedicationFilter == medName,
+                                    onClick = { selectedMedicationFilter = medName },
+                                    label = { Text(medName) }
+                                )
+                            }
+                        }
+                    }
+                    if (groupedLogs.isEmpty()) {
+                        Text(
+                            text = "No hay tomas registradas en este filtro.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        groupedLogs.forEach { (groupLabel, logs) ->
+                            Text(
+                                text = groupLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            logs.forEach { log ->
+                                MedicationLogSummaryRow(log = log)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         items(state.currentMeasurements, key = { it.id }) { m ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(
@@ -707,6 +876,39 @@ private fun PatientRecordDetailSection(
     }
 }
 
+@Composable
+private fun MedicationLogSummaryRow(log: DoctorMedicationLog) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(
+            text = "${log.medicationName} ${log.dosage}".trim(),
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            text = buildString {
+                append(formatDoctorDateTime(log.takenAtEpochMs))
+                if (log.note.isNotBlank()) {
+                    append(" · ${log.note}")
+                }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun formatDoctorDateTime(epochMs: Long): String =
+    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(epochMs))
+
+private fun formatDoctorDayLabel(epochMs: Long): String =
+    SimpleDateFormat("EEEE dd/MM/yyyy", Locale("es", "MX")).format(Date(epochMs))
+
+private fun formatDoctorWeekLabel(epochMs: Long): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = epochMs }
+    return "Semana ${cal.get(Calendar.WEEK_OF_YEAR)} · ${cal.get(Calendar.YEAR)}"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DoctorSettingsSection(
     themeMode: ThemeMode,
