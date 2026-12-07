@@ -56,11 +56,17 @@ class PatientTrackingViewModel @Inject constructor(
                     val selectedMed = state.selectedMedicationName.takeIf { current ->
                         schedules.any { it.name == current }
                     } ?: schedules.firstOrNull()?.name.orEmpty()
-                    val resolvedType = when {
-                        plan == null -> state.selectedMeasurementType
-                        plan.trackGlucose && !plan.trackBloodPressure -> MeasurementType.GLUCOSE
-                        !plan.trackGlucose && plan.trackBloodPressure -> MeasurementType.BLOOD_PRESSURE
-                        else -> state.selectedMeasurementType
+                    val enabledTypes = buildList {
+                        if (plan?.trackGlucose != false) add(MeasurementType.GLUCOSE)
+                        if (plan?.trackBloodPressure != false) add(MeasurementType.BLOOD_PRESSURE)
+                        if (plan?.trackHeartRate == true) add(MeasurementType.HEART_RATE)
+                        if (plan?.trackSpo2 == true) add(MeasurementType.SPO2)
+                        if (plan?.trackWeight == true) add(MeasurementType.WEIGHT)
+                    }
+                    val resolvedType = if (state.selectedMeasurementType in enabledTypes) {
+                        state.selectedMeasurementType
+                    } else {
+                        enabledTypes.firstOrNull() ?: state.selectedMeasurementType
                     }
                     state.copy(
                         isLoadingPlan = false,
@@ -167,6 +173,18 @@ class PatientTrackingViewModel @Inject constructor(
         _uiState.update { it.copy(diastolicInput = value, formError = null, confirmationMessage = null) }
     }
 
+    fun updateHeartRateInput(value: String) {
+        _uiState.update { it.copy(heartRateInput = value, formError = null, confirmationMessage = null) }
+    }
+
+    fun updateSpo2Input(value: String) {
+        _uiState.update { it.copy(spo2Input = value, formError = null, confirmationMessage = null) }
+    }
+
+    fun updateWeightInput(value: String) {
+        _uiState.update { it.copy(weightInput = value, formError = null, confirmationMessage = null) }
+    }
+
     fun updateMeasurementNote(value: String) {
         _uiState.update { it.copy(measurementNote = value) }
     }
@@ -269,6 +287,30 @@ class PatientTrackingViewModel @Inject constructor(
                 }
                 MeasurementReading.BloodPressure(sys, dia)
             }
+            MeasurementType.HEART_RATE -> {
+                val bpm = state.heartRateInput.trim().toIntOrNull()
+                if (bpm == null) {
+                    _uiState.update { it.copy(formError = "Ingresa un valor numérico de frecuencia cardíaca.") }
+                    return
+                }
+                MeasurementReading.HeartRate(bpm)
+            }
+            MeasurementType.SPO2 -> {
+                val spo2 = state.spo2Input.trim().toIntOrNull()
+                if (spo2 == null) {
+                    _uiState.update { it.copy(formError = "Ingresa un valor numérico de SpO₂.") }
+                    return
+                }
+                MeasurementReading.Spo2(spo2)
+            }
+            MeasurementType.WEIGHT -> {
+                val kg = state.weightInput.trim().toDoubleOrNull()
+                if (kg == null) {
+                    _uiState.update { it.copy(formError = "Ingresa un valor numérico de peso.") }
+                    return
+                }
+                MeasurementReading.Weight(kg)
+            }
         }
 
         viewModelScope.launch {
@@ -282,6 +324,9 @@ class PatientTrackingViewModel @Inject constructor(
                             glucoseInput = "",
                             systolicInput = "",
                             diastolicInput = "",
+                            heartRateInput = "",
+                            spo2Input = "",
+                            weightInput = "",
                             measurementNote = "",
                             confirmationMessage = "Medición guardada en cola offline."
                         )

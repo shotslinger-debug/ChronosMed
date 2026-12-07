@@ -3,6 +3,8 @@ package com.chronosmed.app.features.patient.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +76,9 @@ fun PatientTrackingRootScreen(
         onGlucoseInputChange = viewModel::updateGlucoseInput,
         onSystolicInputChange = viewModel::updateSystolicInput,
         onDiastolicInputChange = viewModel::updateDiastolicInput,
+        onHeartRateInputChange = viewModel::updateHeartRateInput,
+        onSpo2InputChange = viewModel::updateSpo2Input,
+        onWeightInputChange = viewModel::updateWeightInput,
         onMeasurementNoteChange = viewModel::updateMeasurementNote,
         onSaveMeasurement = viewModel::saveMeasurement,
         onOpenContact = onOpenContact,
@@ -97,6 +102,9 @@ fun PatientTrackingScreen(
     onGlucoseInputChange: (String) -> Unit,
     onSystolicInputChange: (String) -> Unit,
     onDiastolicInputChange: (String) -> Unit,
+    onHeartRateInputChange: (String) -> Unit,
+    onSpo2InputChange: (String) -> Unit,
+    onWeightInputChange: (String) -> Unit,
     onMeasurementNoteChange: (String) -> Unit,
     onSaveMeasurement: () -> Unit,
     onOpenContact: (() -> Unit)? = null,
@@ -192,6 +200,9 @@ fun PatientTrackingScreen(
                     onGlucoseChange = onGlucoseInputChange,
                     onSystolicChange = onSystolicInputChange,
                     onDiastolicChange = onDiastolicInputChange,
+                    onHeartRateChange = onHeartRateInputChange,
+                    onSpo2Change = onSpo2InputChange,
+                    onWeightChange = onWeightInputChange,
                     onNoteChange = onMeasurementNoteChange,
                     onSave = onSaveMeasurement
                 )
@@ -304,21 +315,40 @@ private fun PatientPlanSection(
                     Text("Padecimiento: ${plan.condition}")
                     Text("Rango objetivo: ${plan.targetRange}")
                     if (schedules.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Medicamentos y horarios:",
+                            text = "Medicamentos y horarios",
                             fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.titleSmall
                         )
-                        schedules.forEach { item ->
-                            val scheduleStatus = if (item.nextDueEpochMs != null) {
-                                "Cada ${item.intervalHours} h · Próxima: ${formatEpoch(item.nextDueEpochMs)}"
-                            } else {
-                                "Cada ${item.intervalHours} h · El conteo inicia con tu primera toma"
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            schedules.forEach { item ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = item.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            text = if (item.nextDueEpochMs != null) {
+                                                "Frecuencia: cada ${item.intervalHours} h · Próxima toma: ${formatEpoch(item.nextDueEpochMs)}"
+                                            } else {
+                                                "Frecuencia: cada ${item.intervalHours} h · Inicia al registrar tu primera toma"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
-                            Text(
-                                text = "• ${item.name} ($scheduleStatus)",
-                                style = MaterialTheme.typography.bodySmall
-                            )
                         }
                     } else {
                         Text("Medicación: ${plan.medicationPlan}")
@@ -372,6 +402,7 @@ private fun FeedbackBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MedicationCaptureCard(
     state: PatientTrackingUiState,
@@ -399,12 +430,16 @@ private fun MedicationCaptureCard(
                     text = "Selecciona el medicamento:",
                     style = MaterialTheme.typography.labelMedium
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     state.medicationSchedules.forEach { item ->
                         FilterChip(
                             selected = state.selectedMedicationName == item.name,
                             onClick = { onSelectMedication(item.name) },
-                            label = { Text("${item.name} · cada ${item.intervalHours} h") }
+                            label = { Text("${item.name} (${item.intervalHours}h)") }
                         )
                     }
                 }
@@ -464,6 +499,7 @@ private fun MedicationCaptureCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MeasurementFormCard(
     state: PatientTrackingUiState,
@@ -471,16 +507,24 @@ private fun MeasurementFormCard(
     onGlucoseChange: (String) -> Unit,
     onSystolicChange: (String) -> Unit,
     onDiastolicChange: (String) -> Unit,
+    onHeartRateChange: (String) -> Unit,
+    onSpo2Change: (String) -> Unit,
+    onWeightChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit
 ) {
-    val allowGlucose = state.plan?.trackGlucose ?: true
-    val allowBloodPressure = state.plan?.trackBloodPressure ?: true
+    val enabledTypes = buildList {
+        if (state.plan?.trackGlucose != false) add(MeasurementType.GLUCOSE)
+        if (state.plan?.trackBloodPressure != false) add(MeasurementType.BLOOD_PRESSURE)
+        if (state.plan?.trackHeartRate == true) add(MeasurementType.HEART_RATE)
+        if (state.plan?.trackSpo2 == true) add(MeasurementType.SPO2)
+        if (state.plan?.trackWeight == true) add(MeasurementType.WEIGHT)
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = "Registrar medición clínica",
@@ -488,32 +532,40 @@ private fun MeasurementFormCard(
                 fontWeight = FontWeight.SemiBold
             )
 
-            if (!allowGlucose && !allowBloodPressure) {
+            if (enabledTypes.isEmpty()) {
                 Text(
                     text = "Tu médico no habilitó mediciones clínicas para este plan.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                if (allowGlucose && allowBloodPressure) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = state.selectedMeasurementType == MeasurementType.GLUCOSE,
-                            onClick = { onSelectType(MeasurementType.GLUCOSE) },
-                            label = { Text("Glucosa (mg/dL)") }
-                        )
-                        FilterChip(
-                            selected = state.selectedMeasurementType == MeasurementType.BLOOD_PRESSURE,
-                            onClick = { onSelectType(MeasurementType.BLOOD_PRESSURE) },
-                            label = { Text("Presión arterial") }
-                        )
+                if (enabledTypes.size > 1) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        enabledTypes.forEach { type ->
+                            val chipLabel = when (type) {
+                                MeasurementType.GLUCOSE -> "Glucosa (mg/dL)"
+                                MeasurementType.BLOOD_PRESSURE -> "Presión arterial"
+                                MeasurementType.HEART_RATE -> "Frec. cardíaca (lpm)"
+                                MeasurementType.SPO2 -> "SpO₂ (%)"
+                                MeasurementType.WEIGHT -> "Peso (kg)"
+                            }
+                            FilterChip(
+                                selected = state.selectedMeasurementType == type,
+                                onClick = { onSelectType(type) },
+                                label = { Text(chipLabel) }
+                            )
+                        }
                     }
                 }
 
-                val effectiveType = when {
-                    allowGlucose && !allowBloodPressure -> MeasurementType.GLUCOSE
-                    !allowGlucose && allowBloodPressure -> MeasurementType.BLOOD_PRESSURE
-                    else -> state.selectedMeasurementType
+                val effectiveType = if (state.selectedMeasurementType in enabledTypes) {
+                    state.selectedMeasurementType
+                } else {
+                    enabledTypes.first()
                 }
 
                 when (effectiveType) {
@@ -546,6 +598,36 @@ private fun MeasurementFormCard(
                                 singleLine = true
                             )
                         }
+                    }
+                    MeasurementType.HEART_RATE -> {
+                        OutlinedTextField(
+                            value = state.heartRateInput,
+                            onValueChange = onHeartRateChange,
+                            label = { Text("Frecuencia cardíaca (lpm)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                    MeasurementType.SPO2 -> {
+                        OutlinedTextField(
+                            value = state.spo2Input,
+                            onValueChange = onSpo2Change,
+                            label = { Text("Saturación de oxígeno SpO₂ (%)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                    MeasurementType.WEIGHT -> {
+                        OutlinedTextField(
+                            value = state.weightInput,
+                            onValueChange = onWeightChange,
+                            label = { Text("Peso corporal (kg)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
                     }
                 }
 
@@ -592,6 +674,9 @@ private fun MeasurementHistoryItem(measurement: TrackingMeasurement) {
         is MeasurementReading.Glucose -> "Glucosa: ${reading.mgDl} mg/dL"
         is MeasurementReading.BloodPressure ->
             "Presión: ${reading.systolicMmHg}/${reading.diastolicMmHg} mmHg"
+        is MeasurementReading.HeartRate -> "Frecuencia cardíaca: ${reading.bpm} lpm"
+        is MeasurementReading.Spo2 -> "Saturación SpO₂: ${reading.percentage}%"
+        is MeasurementReading.Weight -> "Peso: ${reading.kg} kg"
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {

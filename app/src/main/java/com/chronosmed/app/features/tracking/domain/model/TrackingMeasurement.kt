@@ -4,7 +4,10 @@ import com.chronosmed.app.core.database.entity.SyncStatus
 
 enum class MeasurementType {
     GLUCOSE,
-    BLOOD_PRESSURE
+    BLOOD_PRESSURE,
+    HEART_RATE,
+    SPO2,
+    WEIGHT
 }
 
 sealed interface MeasurementReading {
@@ -13,6 +16,9 @@ sealed interface MeasurementReading {
         val systolicMmHg: Int,
         val diastolicMmHg: Int
     ) : MeasurementReading
+    data class HeartRate(val bpm: Int) : MeasurementReading
+    data class Spo2(val percentage: Int) : MeasurementReading
+    data class Weight(val kg: Double) : MeasurementReading
 }
 
 data class TrackingMeasurement(

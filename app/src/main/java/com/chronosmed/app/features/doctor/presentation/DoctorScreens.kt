@@ -2,6 +2,8 @@ package com.chronosmed.app.features.doctor.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -213,6 +215,7 @@ private fun PatientsListSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordEditorForm(
     initial: PatientRecord,
@@ -246,6 +249,9 @@ private fun RecordEditorForm(
     var medNotesInput by remember(initial.id) { mutableStateOf("") }
     var trackGlucose by remember(initial.id) { mutableStateOf(initial.trackGlucose) }
     var trackBloodPressure by remember(initial.id) { mutableStateOf(initial.trackBloodPressure) }
+    var trackHeartRate by remember(initial.id) { mutableStateOf(initial.trackHeartRate) }
+    var trackSpo2 by remember(initial.id) { mutableStateOf(initial.trackSpo2) }
+    var trackWeight by remember(initial.id) { mutableStateOf(initial.trackWeight) }
 
     Column(
         modifier = Modifier
@@ -316,7 +322,11 @@ private fun RecordEditorForm(
                     )
                 }
                 Text("Frecuencia:", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     listOf("8", "12", "24").forEach { hours ->
                         FilterChip(
                             selected = medIntervalHours == hours,
@@ -324,18 +334,18 @@ private fun RecordEditorForm(
                             label = { Text("Cada ${hours}h") }
                         )
                     }
-                    OutlinedTextField(
-                        value = medIntervalHours,
-                        onValueChange = { value ->
-                            if (value.all { it.isDigit() } && value.length <= 2) {
-                                medIntervalHours = value
-                            }
-                        },
-                        label = { Text("Horas") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
                 }
+                OutlinedTextField(
+                    value = medIntervalHours,
+                    onValueChange = { value ->
+                        if (value.all { it.isDigit() } && value.length <= 2) {
+                            medIntervalHours = value
+                        }
+                    },
+                    label = { Text("Cada cuántas horas (personalizado)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(
                     value = medNotesInput,
                     onValueChange = { medNotesInput = it },
@@ -395,7 +405,11 @@ private fun RecordEditorForm(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             FilterChip(
                 selected = trackGlucose,
                 onClick = { trackGlucose = !trackGlucose },
@@ -405,6 +419,21 @@ private fun RecordEditorForm(
                 selected = trackBloodPressure,
                 onClick = { trackBloodPressure = !trackBloodPressure },
                 label = { Text(if (trackBloodPressure) "✓ Presión arterial" else "Presión arterial") }
+            )
+            FilterChip(
+                selected = trackHeartRate,
+                onClick = { trackHeartRate = !trackHeartRate },
+                label = { Text(if (trackHeartRate) "✓ Frec. cardíaca" else "Frec. cardíaca") }
+            )
+            FilterChip(
+                selected = trackSpo2,
+                onClick = { trackSpo2 = !trackSpo2 },
+                label = { Text(if (trackSpo2) "✓ SpO₂ (%)" else "SpO₂ (%)") }
+            )
+            FilterChip(
+                selected = trackWeight,
+                onClick = { trackWeight = !trackWeight },
+                label = { Text(if (trackWeight) "✓ Peso (kg)" else "Peso (kg)") }
             )
         }
         if (cameraDataSource != null && onOpenRecipeCamera != null && onCloseRecipeCamera != null && onCaptureRecipePhoto != null) {
@@ -468,7 +497,10 @@ private fun RecordEditorForm(
                             targetRange = target.trim(),
                             medicationPlan = finalPlan,
                             trackGlucose = trackGlucose,
-                            trackBloodPressure = trackBloodPressure
+                            trackBloodPressure = trackBloodPressure,
+                            trackHeartRate = trackHeartRate,
+                            trackSpo2 = trackSpo2,
+                            trackWeight = trackWeight
                         )
                     )
                 },

@@ -64,6 +64,15 @@ class SaveMeasurementUseCaseTest {
         assertTrue(fakeRepository.saved.isEmpty())
     }
 
+    @Test
+    fun invoke_savesHeartRateSpo2AndWeightWithPendingStatus() = runTest {
+        assertTrue(useCase(MeasurementReading.HeartRate(72)).isSuccess)
+        assertTrue(useCase(MeasurementReading.Spo2(98)).isSuccess)
+        assertTrue(useCase(MeasurementReading.Weight(71.5)).isSuccess)
+        assertEquals(3, fakeRepository.saved.size)
+        assertTrue(useCase(MeasurementReading.Spo2(40)).isFailure)
+    }
+
     private class FakeTrackingRepository : TrackingRepository {
         val saved = mutableListOf<TrackingMeasurement>()
         private val flow = MutableStateFlow<List<TrackingMeasurement>>(emptyList())

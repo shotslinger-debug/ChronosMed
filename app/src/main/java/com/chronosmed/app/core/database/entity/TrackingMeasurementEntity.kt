@@ -10,6 +10,9 @@ data class TrackingMeasurementEntity(
     val glucoseMgDl: Double?,
     val systolicMmHg: Int?,
     val diastolicMmHg: Int?,
+    val heartRateBpm: Int? = null,
+    val spo2Percent: Int? = null,
+    val weightKg: Double? = null,
     val note: String,
     val recordedAtEpochMs: Long,
     val syncStatus: String = SyncStatus.PENDING_UPLOAD.name

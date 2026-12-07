@@ -9,6 +9,9 @@ data class PatientRecord(
     val medicationPlan: String,
     val trackGlucose: Boolean,
     val trackBloodPressure: Boolean,
+    val trackHeartRate: Boolean = false,
+    val trackSpo2: Boolean = false,
+    val trackWeight: Boolean = false,
     val latestValueLabel: String
 )
 

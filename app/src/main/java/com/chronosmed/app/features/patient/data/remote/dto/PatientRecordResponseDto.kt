@@ -14,6 +14,9 @@ data class PatientRecordResponseDto(
     val scheduleLabel: String = "",
     val trackGlucose: Boolean = true,
     val trackBloodPressure: Boolean = true,
+    val trackHeartRate: Boolean = false,
+    val trackSpo2: Boolean = false,
+    val trackWeight: Boolean = false,
     val doctorName: String = "",
     val doctorPhone: String = "",
     val doctorEmail: String = ""

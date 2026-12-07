@@ -18,6 +18,9 @@ fun PatientRecordDto.toEntity(
     medicationPlan = medicationPlan,
     trackGlucose = trackGlucose,
     trackBloodPressure = trackBloodPressure,
+    trackHeartRate = trackHeartRate,
+    trackSpo2 = trackSpo2,
+    trackWeight = trackWeight,
     latestValueLabel = latestValueLabel,
     syncStatus = SyncStatus.SYNCED.name,
     updatedAtEpochMs = updatedAtEpochMs
@@ -31,7 +34,10 @@ fun PatientRecordEntity.toRequestDto(): PatientRecordRequestDto = PatientRecordR
     targetRange = targetRange,
     medicationPlan = medicationPlan,
     trackGlucose = trackGlucose,
-    trackBloodPressure = trackBloodPressure
+    trackBloodPressure = trackBloodPressure,
+    trackHeartRate = trackHeartRate,
+    trackSpo2 = trackSpo2,
+    trackWeight = trackWeight
 )
 
 fun MeasurementEntryDto.toEntity(
