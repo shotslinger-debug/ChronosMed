@@ -39,6 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chronosmed.app.core.fcm.presentation.NotificationPermissionEffect
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
+import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.features.patient.domain.model.PatientPlan
 import com.chronosmed.app.features.tracking.domain.model.MeasurementReading
@@ -433,8 +434,12 @@ private fun MedicationCaptureCard(
             }
 
             state.capturedPhotoUri?.let { uri ->
+                CapturedPhotoPreview(
+                    photoUri = uri,
+                    contentDescription = "Vista previa de evidencia de medicación"
+                )
                 Text(
-                    text = "Evidencia lista: $uri",
+                    text = "Fotografía capturada lista para guardar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )

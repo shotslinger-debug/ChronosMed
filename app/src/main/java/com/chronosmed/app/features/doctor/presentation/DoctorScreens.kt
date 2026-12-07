@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chronosmed.app.core.hardware.camera.data.datasource.CameraDataSource
+import com.chronosmed.app.core.hardware.camera.presentation.CapturedPhotoPreview
 import com.chronosmed.app.core.hardware.camera.presentation.MedicationCameraPreviewSection
 import com.chronosmed.app.core.settings.domain.model.ThemeMode
 import com.chronosmed.app.features.doctor.domain.model.PatientRecord
@@ -309,6 +310,10 @@ private fun RecordEditorForm(
                 }
             }
             if (recipePhotoUri != null) {
+                CapturedPhotoPreview(
+                    photoUri = recipePhotoUri,
+                    contentDescription = "Vista previa de la receta médica"
+                )
                 Text(
                     text = "Receta capturada lista en el expediente.",
                     style = MaterialTheme.typography.bodySmall,
