@@ -125,10 +125,13 @@ fun DoctorRootScreen(
                         onOpenEvolution = onOpenEvolution
                     )
                     DoctorTab.EVOLUTION -> EvolutionSection(state = state)
-                    DoctorTab.SETTINGS -> SettingsAndHardwareSection(
+                    DoctorTab.SETTINGS -> DoctorSettingsSection(
                         themeMode = state.themeMode,
                         ambientLux = state.ambientLux,
-                        onSetThemeMode = onSetThemeMode
+                        patientsCount = state.patients.size,
+                        onSetThemeMode = onSetThemeMode,
+                        onOpenContact = onOpenContact,
+                        onLogout = onLogout
                     )
                 }
             }
@@ -380,25 +383,33 @@ private fun EvolutionSection(state: DoctorUiState) {
 }
 
 @Composable
-private fun SettingsAndHardwareSection(
+private fun DoctorSettingsSection(
     themeMode: ThemeMode,
     ambientLux: Float?,
-    onSetThemeMode: (ThemeMode) -> Unit
+    patientsCount: Int,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onOpenContact: (() -> Unit)?,
+    onLogout: (() -> Unit)?
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
-            text = "Apariencia y Sensor en Vivo",
+            text = "Ajustes del consultorio",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tema de la App (DataStore)", fontWeight = FontWeight.Bold)
+                Text("Apariencia", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Elige el tema visual más cómodo para tu jornada.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = themeMode == ThemeMode.SYSTEM,
                         onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                        label = { Text("Auto (Sistema)") }
+                        label = { Text("Automático") }
                     )
                     FilterChip(
                         selected = themeMode == ThemeMode.LIGHT,
@@ -408,22 +419,59 @@ private fun SettingsAndHardwareSection(
                     FilterChip(
                         selected = themeMode == ThemeMode.DARK,
                         onClick = { onSetThemeMode(ThemeMode.DARK) },
-                        label = { Text("Oscuro Noche") }
+                        label = { Text("Oscuro") }
                     )
                 }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Hardware 1 · Sensor de Luz (callbackFlow)", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Iluminación del entorno", fontWeight = FontWeight.Bold)
                 val luxText = when {
-                    ambientLux == null -> "Leyendo Sensor.TYPE_LIGHT..."
-                    ambientLux < 0f -> "Sensor de luz no disponible en este dispositivo"
-                    ambientLux < 40f -> String.format(Locale.US, "%.1f lux (Muy oscuro para foto)", ambientLux)
-                    else -> String.format(Locale.US, "%.1f lux (Iluminación adecuada)", ambientLux)
+                    ambientLux == null -> "Midiendo iluminación ambiental..."
+                    ambientLux < 0f -> "No disponible en este dispositivo"
+                    ambientLux < 40f -> String.format(
+                        Locale.US,
+                        "%.0f lx · Ambiente con poca luz; te sugerimos usar el tema Oscuro.",
+                        ambientLux
+                    )
+                    else -> String.format(
+                        Locale.US,
+                        "%.0f lx · Iluminación adecuada para consulta.",
+                        ambientLux
+                    )
                 }
-                Text(luxText, color = MaterialTheme.colorScheme.secondary)
+                Text(luxText, style = MaterialTheme.typography.bodyMedium)
+                if (ambientLux != null && ambientLux in 0f..39.9f && themeMode != ThemeMode.DARK) {
+                    OutlinedButton(onClick = { onSetThemeMode(ThemeMode.DARK) }) {
+                        Text("Activar modo Oscuro")
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Resumen y cuenta", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Pacientes en seguimiento: $patientsCount",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (onOpenContact != null) {
+                    OutlinedButton(
+                        onClick = onOpenContact,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Enviar mensaje de soporte o contacto")
+                    }
+                }
+                if (onLogout != null) {
+                    Button(
+                        onClick = onLogout,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cerrar sesión")
+                    }
+                }
             }
         }
     }
