@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -74,6 +75,9 @@ fun PatientTrackingRootScreen(
     cameraDataSource: CameraDataSource,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onSetThemeMode: (ThemeMode) -> Unit = {},
+    biometricAvailable: Boolean = false,
+    biometricEnabled: Boolean = false,
+    onToggleBiometric: (Boolean) -> Unit = {},
     patientName: String? = null,
     patientEmail: String? = null,
     onOpenContact: (() -> Unit)? = null,
@@ -99,6 +103,9 @@ fun PatientTrackingRootScreen(
         cameraDataSource = cameraDataSource,
         themeMode = themeMode,
         onSetThemeMode = onSetThemeMode,
+        biometricAvailable = biometricAvailable,
+        biometricEnabled = biometricEnabled,
+        onToggleBiometric = onToggleBiometric,
         patientName = patientName,
         patientEmail = patientEmail,
         onRetryPlan = viewModel::refreshPlan,
@@ -129,6 +136,9 @@ fun PatientTrackingScreen(
     cameraDataSource: CameraDataSource,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onSetThemeMode: (ThemeMode) -> Unit = {},
+    biometricAvailable: Boolean = false,
+    biometricEnabled: Boolean = false,
+    onToggleBiometric: (Boolean) -> Unit = {},
     patientName: String? = null,
     patientEmail: String? = null,
     onRetryPlan: () -> Unit,
@@ -307,6 +317,9 @@ fun PatientTrackingScreen(
                             patientEmail = patientEmail,
                             themeMode = themeMode,
                             onSetThemeMode = onSetThemeMode,
+                            biometricAvailable = biometricAvailable,
+                            biometricEnabled = biometricEnabled,
+                            onToggleBiometric = onToggleBiometric,
                             onOpenContact = onOpenContact,
                             onLogout = onLogout
                         )
@@ -368,6 +381,9 @@ private fun PatientSettingsSection(
     patientEmail: String?,
     themeMode: ThemeMode,
     onSetThemeMode: (ThemeMode) -> Unit,
+    biometricAvailable: Boolean,
+    biometricEnabled: Boolean,
+    onToggleBiometric: (Boolean) -> Unit,
     onOpenContact: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
@@ -446,6 +462,41 @@ private fun PatientSettingsSection(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Inicio de sesión con huella",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (biometricAvailable) {
+                            "Usa tu huella digital para entrar más rápido la próxima vez."
+                        } else {
+                            "Configura una huella en los ajustes de Android para activar esta opción."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = biometricEnabled,
+                    onCheckedChange = onToggleBiometric,
+                    enabled = biometricAvailable
+                )
             }
         }
 

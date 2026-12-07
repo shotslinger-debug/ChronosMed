@@ -28,6 +28,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +66,9 @@ fun DoctorRootScreen(
     onCancelEdit: () -> Unit,
     onSaveRecord: (PatientRecord) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    biometricAvailable: Boolean = false,
+    biometricEnabled: Boolean = false,
+    onToggleBiometric: (Boolean) -> Unit = {},
     onOpenContact: (() -> Unit)? = null,
     onLogout: (() -> Unit)? = null,
     cameraDataSource: CameraDataSource? = null,
@@ -166,6 +171,9 @@ fun DoctorRootScreen(
                         themeMode = state.themeMode,
                         patientsCount = state.patients.size,
                         onSetThemeMode = onSetThemeMode,
+                        biometricAvailable = biometricAvailable,
+                        biometricEnabled = biometricEnabled,
+                        onToggleBiometric = onToggleBiometric,
                         onOpenContact = onOpenContact,
                         onLogout = onLogout
                     )
@@ -914,6 +922,9 @@ private fun DoctorSettingsSection(
     themeMode: ThemeMode,
     patientsCount: Int,
     onSetThemeMode: (ThemeMode) -> Unit,
+    biometricAvailable: Boolean,
+    biometricEnabled: Boolean,
+    onToggleBiometric: (Boolean) -> Unit,
     onOpenContact: (() -> Unit)?,
     onLogout: (() -> Unit)?
 ) {
@@ -1001,6 +1012,38 @@ private fun DoctorSettingsSection(
                             label = { Text("Oscuro") }
                         )
                     }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("Inicio de sesión con huella", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (biometricAvailable) {
+                                "Habilita el acceso rápido con huella digital desde la pantalla de inicio."
+                            } else {
+                                "Configura una huella en los ajustes del teléfono para usar esta opción."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = biometricEnabled,
+                        onCheckedChange = onToggleBiometric,
+                        enabled = biometricAvailable
+                    )
                 }
             }
         }

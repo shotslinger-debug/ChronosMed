@@ -17,15 +17,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.chronosmed.app.core.session.domain.model.UserRole
 
@@ -38,8 +44,14 @@ fun AuthRootScreen(
     onRoleSelected: (UserRole) -> Unit,
     onToggleMode: () -> Unit,
     onSubmit: () -> Unit,
+    showBiometricLogin: Boolean = false,
+    biometricSavedEmail: String? = null,
+    biometricErrorMessage: String? = null,
+    onBiometricLoginClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
             modifier = Modifier
@@ -110,7 +122,19 @@ fun AuthRootScreen(
                         onValueChange = onPasswordChange,
                         label = { Text("Contraseña (mín. 8 caracteres)") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(
+                                    text = if (passwordVisible) "Ocultar" else "Mostrar",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -139,7 +163,8 @@ fun AuthRootScreen(
                         }
                     }
 
-                    if (!state.errorMessage.isNullOrBlank()) {
+                    val displayedError = state.errorMessage ?: biometricErrorMessage
+                    if (!displayedError.isNullOrBlank()) {
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
@@ -147,7 +172,7 @@ fun AuthRootScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = state.errorMessage,
+                                text = displayedError,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.padding(12.dp)
@@ -172,6 +197,23 @@ fun AuthRootScreen(
                             Text(
                                 text = if (state.isRegisterMode) "Crear cuenta" else "Entrar"
                             )
+                        }
+                    }
+
+                    if (!state.isRegisterMode && showBiometricLogin && onBiometricLoginClick != null) {
+                        OutlinedButton(
+                            onClick = onBiometricLoginClick,
+                            enabled = !state.isSubmitting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            val label = if (!biometricSavedEmail.isNullOrBlank()) {
+                                "Entrar con huella ($biometricSavedEmail)"
+                            } else {
+                                "Entrar con huella digital"
+                            }
+                            Text(text = label, maxLines = 1)
                         }
                     }
 
