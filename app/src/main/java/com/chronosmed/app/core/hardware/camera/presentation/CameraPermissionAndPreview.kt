@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,12 @@ fun MedicationCameraPreviewSection(
             isPermanentlyDenied = !shouldShowRationale
         } else {
             isPermanentlyDenied = false
+        }
+    }
+
+    LaunchedEffect(hasPermission, permissionRequestedOnce) {
+        if (!hasPermission && !permissionRequestedOnce) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
